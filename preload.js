@@ -22,5 +22,12 @@ contextBridge.exposeInMainWorld('widgetAPI', {
   getMusicTracks: () => ipcRenderer.invoke('get-music-tracks'),
   mediaControl: (cmd) => ipcRenderer.send('media-control', cmd),
   updateIslandMedia: (data) => ipcRenderer.send('update-island-media', data),
-  onMediaUpdate: (cb) => ipcRenderer.on('media-update', (_e, data) => cb(data))
+  onMediaUpdate: (cb) => ipcRenderer.on('media-update', (_e, data) => cb(data)),
+
+  // Google Calendar & Tasks
+  googleSignIn: () => ipcRenderer.invoke('google-sign-in'),
+  getCalendarEvents: () => ipcRenderer.invoke('get-calendar-events'),
+  getTasks: () => ipcRenderer.invoke('get-tasks'),
+  completeTask: (listId, taskId) => ipcRenderer.invoke('complete-task', listId, taskId),
+  addTask: (listId, title) => ipcRenderer.invoke('add-task', listId, title)
 });

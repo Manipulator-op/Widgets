@@ -1,8 +1,10 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const si = require('systeminformation');
+const googleAuth = require('./google-auth');
 const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, dialog } = require('electron');
 
 let clockWindow = null;
@@ -11,6 +13,8 @@ let photoWindow = null;
 let weatherWindow = null;
 let sysmonWindow = null;
 let musicWindow = null;
+let calendarWindow = null;
+let tasksWindow = null;
 let tray = null;
 let mediaProc = null;
 
@@ -115,7 +119,6 @@ function createDynamicIsland() {
   islandWindow.loadFile('island.html');
 }
 
-// Persistent PowerShell bridge for live YouTube / Spotify / Windows Media Player
 function startMediaBridge() {
   const scriptPath = path.join(__dirname, 'media-bridge.ps1');
   mediaProc = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
@@ -138,55 +141,82 @@ function startMediaBridge() {
   });
 
   setInterval(() => {
-    if (mediaProc && mediaProc.stdin.writable) {
-      mediaProc.stdin.write('poll\n');
-    }
-  }, 2000);
+    if (mediaProc && mediaProc.stdin.writable) mediaProc.stdin.write('poll\n');
+  }, 2500);
 }
 
-// Poll CPU, GPU, RAM, WiFi, Disk, NPU every 2 seconds
+// Ultra-lightweight system monitor (uses built-in os module for CPU/RAM -> zero lag)
+let prevCpu = os.cpus();
+function getFastCpuPercent() {
+  const curr = os.cpus();
+  let idleDiff = 0;
+  let totalDiff = 0;
+  for (let i = 0; i < curr.length; i++) {
+    const p = prevCpu[i].times;
+    const c = curr[i].times;
+    const pTotal = p.user + p.nice + p.sys + p.idle + p.irq;
+    const cTotal = c.user + c.nice + c.sys + c.idle + c.irq;
+    idleDiff += c.idle - p.idle;
+    totalDiff += cTotal - pTotal;
+  }
+  prevCpu = curr;
+  return totalDiff > 0 ? Math.round((1 - idleDiff / totalDiff) * 100) : 0;
+}
+
 function startSysmonLoop() {
+  let cachedDiskPct = 0;
+  let cachedGpu = { text: 'Active', pct: 0 };
+  let cachedNpu = 'N/A';
+
+  // Heavy checks (Disk + GPU info) only run once at startup and every 60 seconds
+  async function refreshSlowStats() {
+    try {
+      const [disks, gfx] = await Promise.all([si.fsSize(), si.graphics()]);
+      const mainDisk = disks.find((d) => d.mount.startsWith('C')) || disks[0];
+      cachedDiskPct = mainDisk ? Math.round(mainDisk.use || 0) : 0;
+
+      const gpuCtrl = (gfx.controllers || []).find((c) => typeof c.utilizationGpu === 'number') || gfx.controllers[0];
+      const gpuPct = gpuCtrl && typeof gpuCtrl.utilizationGpu === 'number' ? Math.round(gpuCtrl.utilizationGpu) : 0;
+      const gpuText = gpuCtrl && typeof gpuCtrl.utilizationGpu === 'number'
+        ? `${gpuPct}%`
+        : (gpuCtrl?.model?.slice(0, 14) || 'Active');
+      cachedGpu = { text: gpuText, pct: gpuPct };
+
+      const npuCtrl = (gfx.controllers || []).find((c) => /npu|neural/i.test(c.model || ''));
+      cachedNpu = npuCtrl ? 'Active' : 'N/A';
+    } catch {}
+  }
+
+  refreshSlowStats();
+  setInterval(refreshSlowStats, 60000);
+
+  // Fast checks (CPU + RAM + WiFi) run every 3 seconds with almost zero CPU cost
   setInterval(async () => {
     if (!sysmonWindow || sysmonWindow.isDestroyed() || !sysmonWindow.isVisible()) return;
     try {
-      const [load, mem, net, disks, gfx] = await Promise.all([
-        si.currentLoad(),
-        si.mem(),
-        si.networkStats(),
-        si.fsSize(),
-        si.graphics()
-      ]);
+      const cpuPct = getFastCpuPercent();
+      const totalMem = os.totalmem();
+      const usedMem = totalMem - os.freemem();
+      const ramPct = Math.round((usedMem / totalMem) * 100);
+      const ramText = `${(usedMem / 1e9).toFixed(1)}/${(totalMem / 1e9).toFixed(0)} GB (${ramPct}%)`;
 
-      const cpuPct = Math.round(load.currentLoad || 0);
-      const ramPct = Math.round((mem.active / mem.total) * 100);
-      const ramText = `${(mem.active / 1e9).toFixed(1)}/${(mem.total / 1e9).toFixed(0)} GB (${ramPct}%)`;
-
+      const net = await si.networkStats();
       const totalBps = (net || []).reduce((acc, n) => acc + (n.rx_sec || 0) + (n.tx_sec || 0), 0);
       const wifiText = totalBps > 1024 * 1024
         ? `${(totalBps / (1024 * 1024)).toFixed(1)} MB/s`
         : `${Math.round(totalBps / 1024)} KB/s`;
       const wifiPct = Math.min(100, Math.round((totalBps / (10 * 1024 * 1024)) * 100));
 
-      const mainDisk = disks.find((d) => d.mount.startsWith('C')) || disks[0];
-      const diskPct = mainDisk ? Math.round(mainDisk.use || 0) : 0;
-
-      const gpuCtrl = (gfx.controllers || []).find((c) => typeof c.utilizationGpu === 'number') || gfx.controllers[0];
-      const gpuPct = gpuCtrl && typeof gpuCtrl.utilizationGpu === 'number' ? Math.round(gpuCtrl.utilizationGpu) : 0;
-      const gpuText = gpuCtrl && typeof gpuCtrl.utilizationGpu === 'number' ? `${gpuPct}%` : (gpuCtrl?.model?.slice(0, 14) || 'Active');
-
-      const npuCtrl = (gfx.controllers || []).find((c) => /npu|neural/i.test(c.model || ''));
-      const npuText = npuCtrl ? 'Active' : 'N/A';
-
       sysmonWindow.webContents.send('sys-stats', {
         cpu:  { label: 'CPU',  value: `${cpuPct}%`, pct: cpuPct },
-        gpu:  { label: 'GPU',  value: gpuText, pct: gpuPct },
+        gpu:  { label: 'GPU',  value: cachedGpu.text, pct: cachedGpu.pct },
         ram:  { label: 'RAM',  value: ramText, pct: ramPct },
         wifi: { label: 'WiFi', value: wifiText, pct: wifiPct },
-        disk: { label: 'Disk', value: `${diskPct}%`, pct: diskPct },
-        npu:  { label: 'NPU',  value: npuText, pct: 0 }
+        disk: { label: 'Disk', value: `${cachedDiskPct}%`, pct: cachedDiskPct },
+        npu:  { label: 'NPU',  value: cachedNpu, pct: 0 }
       });
     } catch {}
-  }, 2000);
+  }, 3000);
 }
 
 // IPC handlers
@@ -236,6 +266,12 @@ ipcMain.handle('save-city', (_e, city) => { saveConfig({ city }); return city; }
 ipcMain.handle('get-sysmon-order', () => loadConfig().sysmonOrder);
 ipcMain.handle('save-sysmon-order', (_e, sysmonOrder) => { saveConfig({ sysmonOrder }); return sysmonOrder; });
 
+ipcMain.handle('google-sign-in', () => googleAuth.signIn());
+ipcMain.handle('get-calendar-events', () => googleAuth.getCalendarEvents());
+ipcMain.handle('get-tasks', () => googleAuth.getTasks());
+ipcMain.handle('complete-task', (_e, listId, taskId) => googleAuth.completeTask(listId, taskId));
+ipcMain.handle('add-task', (_e, listId, title) => googleAuth.addTask(listId, title));
+
 function toggleWindow(win) {
   win.isVisible() ? win.hide() : win.show();
 }
@@ -251,6 +287,8 @@ function createTray() {
     { label: 'Show / Hide Photos', click: () => toggleWindow(photoWindow) },
     { label: 'Show / Hide System Monitor', click: () => toggleWindow(sysmonWindow) },
     { label: 'Show / Hide Music', click: () => toggleWindow(musicWindow) },
+    { label: 'Show / Hide Calendar', click: () => toggleWindow(calendarWindow) },
+    { label: 'Show / Hide Tasks', click: () => toggleWindow(tasksWindow) },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ]);
@@ -267,6 +305,14 @@ app.whenReady().then(() => {
     resizable: true, minWidth: 240, minHeight: 170
   });
   musicWindow = createWidgetWindow({ width: 320, height: 190, x: 360, y: 375, file: 'music.html' });
+  calendarWindow = createWidgetWindow({
+    width: 300, height: 260, x: 40, y: 420, file: 'calendar.html',
+    resizable: true, minWidth: 240, minHeight: 180
+  });
+  tasksWindow = createWidgetWindow({
+    width: 300, height: 260, x: 660, y: 280, file: 'tasks.html',
+    resizable: true, minWidth: 240, minHeight: 180
+  });
 
   createDynamicIsland();
   createTray();
