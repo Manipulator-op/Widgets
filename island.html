@@ -3,11 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       background: transparent;
@@ -23,7 +19,7 @@
     }
 
     .island {
-      width: 170px;
+      width: 190px;
       height: 34px;
       background: rgba(12, 14, 20, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -31,31 +27,28 @@
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
       overflow: hidden;
       cursor: pointer;
-
       transition:
         width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
         height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-        border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-        background 0.25s ease;
+        border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .island.expanded {
-      width: 360px;
+      width: 370px;
       height: 108px;
       border-radius: 26px;
       background: rgba(12, 14, 20, 0.96);
     }
 
-    /* Compact (idle) bar */
     .compact-view {
       height: 34px;
       padding: 0 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       font-size: 12px;
       font-weight: 500;
-      color: rgba(255, 255, 255, 0.9);
       transition: opacity 0.18s ease;
     }
 
@@ -71,18 +64,26 @@
       border-radius: 50%;
       background: #38bdf8;
       box-shadow: 0 0 8px #38bdf8;
+      flex-shrink: 0;
     }
 
-    /* Expanded panel */
+    .compact-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 110px;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
     .expanded-view {
       opacity: 0;
       pointer-events: none;
-      padding: 16px 20px;
+      padding: 16px 18px;
       height: 108px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       transition: opacity 0.22s ease 0.08s;
     }
 
@@ -95,11 +96,12 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
     }
 
     .cover {
-      width: 54px;
-      height: 54px;
+      width: 52px;
+      height: 52px;
       border-radius: 14px;
       background: linear-gradient(135deg, #38bdf8, #6366f1);
       display: flex;
@@ -109,94 +111,117 @@
       flex-shrink: 0;
     }
 
+    .meta {
+      min-width: 0;
+    }
+
     .meta-title {
       font-size: 14px;
       font-weight: 600;
-      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 165px;
     }
 
     .meta-sub {
       font-size: 12px;
       color: rgba(255, 255, 255, 0.65);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 165px;
       margin-top: 2px;
     }
 
     .controls {
       display: flex;
-      gap: 8px;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .btn {
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
       border: none;
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.14);
       color: #ffffff;
-      font-size: 13px;
+      font-size: 12px;
       cursor: pointer;
-      transition: background 0.15s ease, transform 0.12s ease;
     }
 
-    .btn:hover {
-      background: rgba(255, 255, 255, 0.24);
-      transform: scale(1.06);
-    }
+    .btn:hover { background: rgba(255, 255, 255, 0.28); }
   </style>
 </head>
 <body>
   <div class="island" id="island">
     <div class="compact-view">
-      <div class="status-dot"></div>
+      <div class="status-dot" id="dot"></div>
+      <span class="compact-text" id="compact-text">Ready</span>
       <span id="mini-clock">00:00</span>
-      <span>Ready</span>
     </div>
 
     <div class="expanded-view">
       <div class="left-group">
         <div class="cover">♪</div>
-        <div>
-          <div class="meta-title">Dynamic Island</div>
-          <div class="meta-sub">Media & alerts will live here</div>
+        <div class="meta">
+          <div class="meta-title" id="track-title">Dynamic Island</div>
+          <div class="meta-sub" id="track-sub">Nothing playing</div>
         </div>
       </div>
       <div class="controls">
-        <button class="btn" id="play-btn" title="Test button">▶</button>
+        <button class="btn" id="prev-btn">⏮</button>
+        <button class="btn" id="play-btn">▶</button>
+        <button class="btn" id="next-btn">⏭</button>
       </div>
     </div>
   </div>
 
   <script>
     const island = document.getElementById('island');
+    const dot = document.getElementById('dot');
+    const compactText = document.getElementById('compact-text');
+    const titleEl = document.getElementById('track-title');
+    const subEl = document.getElementById('track-sub');
     const playBtn = document.getElementById('play-btn');
-    let playing = false;
 
-    // Expand when hovering over the pill, and enable clicks inside it
     island.addEventListener('mouseenter', () => {
       island.classList.add('expanded');
       window.islandAPI.setIgnoreMouse(false);
     });
 
-    // Collapse when mouse leaves, and pass clicks through the empty space
     island.addEventListener('mouseleave', () => {
       island.classList.remove('expanded');
       window.islandAPI.setIgnoreMouse(true);
     });
 
-    // Simple test button so you can verify clicks work inside the island
-    playBtn.addEventListener('click', () => {
-      playing = !playing;
-      playBtn.textContent = playing ? '❚❚' : '▶';
+    document.getElementById('prev-btn').addEventListener('click', () => window.widgetAPI.mediaControl('prev'));
+    document.getElementById('play-btn').addEventListener('click', () => window.widgetAPI.mediaControl('toggle'));
+    document.getElementById('next-btn').addEventListener('click', () => window.widgetAPI.mediaControl('next'));
+
+    window.widgetAPI.onMediaUpdate((data) => {
+      if (!data || !data.title) {
+        compactText.textContent = 'Ready';
+        titleEl.textContent = 'Dynamic Island';
+        subEl.textContent = 'Nothing playing';
+        playBtn.textContent = '▶';
+        dot.style.background = '#38bdf8';
+        return;
+      }
+      compactText.textContent = data.title;
+      titleEl.textContent = data.title;
+      subEl.textContent = data.artist || data.source || '';
+      playBtn.textContent = data.status === 'Playing' ? '❚❚' : '▶';
+      dot.style.background = data.status === 'Playing' ? '#22c55e' : '#f59e0b';
     });
 
     function updateMiniClock() {
-      const now = new Date();
-      document.getElementById('mini-clock').textContent = now.toLocaleTimeString([], {
+      document.getElementById('mini-clock').textContent = new Date().toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit'
       });
     }
-
     updateMiniClock();
     setInterval(updateMiniClock, 1000);
   </script>

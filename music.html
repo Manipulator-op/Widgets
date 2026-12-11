@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #ffffff;
+      user-select: none;
+      padding: 10px;
+    }
+
+    .card {
+      -webkit-app-region: drag;
+      cursor: grab;
+      width: 300px;
+      height: 170px;
+      border-radius: 22px;
+      background: rgba(18, 22, 34, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .tabs {
+      -webkit-app-region: no-drag;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tab-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: rgba(56, 189, 248, 0.35);
+      border-color: rgba(56, 189, 248, 0.75);
+      color: #ffffff;
+    }
+
+    .folder-btn {
+      display: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .folder-btn:hover { background: rgba(255, 255, 255, 0.26); }
+
+    .track-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .art {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ec4899, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .info {
+      overflow: hidden;
+    }
+
+    .song {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .artist {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.7);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .controls {
+      -webkit-app-region: no-drag;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .ctrl {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .ctrl:hover { background: rgba(255, 255, 255, 0.28); }
+
+    .ctrl.play {
+      width: 40px;
+      height: 40px;
+      background: rgba(255, 255, 255, 0.26);
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="tabs">
+      <div class="tab-group">
+        <button class="tab active" id="tab-live">Live (YT / Spotify)</button>
+        <button class="tab" id="tab-mp3">My MP3s</button>
+      </div>
+      <button class="folder-btn" id="folder-btn">📁 Folder</button>
+    </div>
+
+    <div class="track-row">
+      <div class="art" id="art">♪</div>
+      <div class="info">
+        <div class="song" id="song">Nothing Playing</div>
+        <div class="artist" id="artist">Play on YouTube, Spotify, or MP3s</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="ctrl" id="prev-btn">⏮</button>
+      <button class="ctrl play" id="play-btn">▶</button>
+      <button class="ctrl" id="next-btn">⏭</button>
+    </div>
+  </div>
+
+  <audio id="audio"></audio>
+
+  <script>
+    const tabLive = document.getElementById('tab-live');
+    const tabMp3 = document.getElementById('tab-mp3');
+    const folderBtn = document.getElementById('folder-btn');
+    const songEl = document.getElementById('song');
+    const artistEl = document.getElementById('artist');
+    const playBtn = document.getElementById('play-btn');
+    const audio = document.getElementById('audio');
+
+    let mode = 'live'; // 'live' or 'mp3'
+    let mp3List = [];
+    let mp3Index = 0;
+
+    function syncIsland(title, artist, status) {
+      window.widgetAPI.updateIslandMedia({ title, artist, status });
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      tabLive.classList.toggle('active', mode === 'live');
+      tabMp3.classList.toggle('active', mode === 'mp3');
+      folderBtn.style.display = mode === 'mp3' ? 'inline-block' : 'none';
+
+      if (mode === 'mp3') {
+        if (mp3List.length) {
+          updateMp3UI();
+        } else {
+          songEl.textContent = 'No Songs Folder';
+          artistEl.textContent = 'Click 📁 Folder to pick your MP3s';
+          playBtn.textContent = '▶';
+        }
+      }
+    }
+
+    function loadMp3(index, autoPlay = true) {
+      if (!mp3List.length) return;
+      mp3Index = (index + mp3List.length) % mp3List.length;
+      const track = mp3List[mp3Index];
+      audio.src = track.url;
+      if (autoPlay) audio.play();
+      updateMp3UI();
+    }
+
+    function updateMp3UI() {
+      if (!mp3List.length) return;
+      const track = mp3List[mp3Index];
+      const status = audio.paused ? 'Paused' : 'Playing';
+      songEl.textContent = track.name;
+      artistEl.textContent = `Local MP3 (${mp3Index + 1}/${mp3List.length})`;
+      playBtn.textContent = audio.paused ? '▶' : '❚❚';
+      syncIsland(track.name, 'My MP3s', status);
+    }
+
+    tabLive.addEventListener('click', () => setMode('live'));
+    tabMp3.addEventListener('click', () => setMode('mp3'));
+
+    folderBtn.addEventListener('click', async () => {
+      const tracks = await window.widgetAPI.pickMusicFolder();
+      if (tracks && tracks.length) {
+        mp3List = tracks;
+        loadMp3(0, true);
+      }
+    });
+
+    document.getElementById('play-btn').addEventListener('click', () => {
+      if (mode === 'live') {
+        window.widgetAPI.mediaControl('toggle');
+      } else if (mp3List.length) {
+        if (!audio.src) loadMp3(0, true);
+        else audio.paused ? audio.play() : audio.pause();
+        updateMp3UI();
+      }
+    });
+
+    document.getElementById('next-btn').addEventListener('click', () => {
+      if (mode === 'live') window.widgetAPI.mediaControl('next');
+      else loadMp3(mp3Index + 1, true);
+    });
+
+    document.getElementById('prev-btn').addEventListener('click', () => {
+      if (mode === 'live') window.widgetAPI.mediaControl('prev');
+      else loadMp3(mp3Index - 1, true);
+    });
+
+    audio.addEventListener('ended', () => loadMp3(mp3Index + 1, true));
+    audio.addEventListener('play', updateMp3UI);
+    audio.addEventListener('pause', updateMp3UI);
+
+    // Receive live YouTube / Spotify / Windows Media Player updates
+    window.widgetAPI.onMediaUpdate((data) => {
+      if (mode !== 'live') return;
+      if (!data || !data.title) {
+        songEl.textContent = 'Nothing Playing';
+        artistEl.textContent = 'Play on YouTube, Spotify, or WMP';
+        playBtn.textContent = '▶';
+        return;
+      }
+      songEl.textContent = data.title;
+      artistEl.textContent = data.artist || data.source || 'Playing';
+      playBtn.textContent = data.status === 'Playing' ? '❚❚' : '▶';
+    });
+
+    // Load previously chosen MP3 folder
+    window.widgetAPI.getMusicTracks().then((tracks) => {
+      mp3List = tracks || [];
+    });
+  </script>
+</body>
+</html>

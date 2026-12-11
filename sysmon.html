@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #ffffff;
+      user-select: none;
+      padding: 8px;
+      height: 100vh;
+    }
+
+    .panel {
+      width: 100%;
+      height: 100%;
+      border-radius: 22px;
+      background: rgba(18, 22, 34, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .header {
+      -webkit-app-region: drag;
+      cursor: grab;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .title {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .mode-btns {
+      -webkit-app-region: no-drag;
+      display: flex;
+      gap: 4px;
+    }
+
+    .pill {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .pill.active, .pill:hover {
+      background: rgba(56, 189, 248, 0.35);
+      border-color: rgba(56, 189, 248, 0.7);
+      color: #ffffff;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .list::-webkit-scrollbar { width: 4px; }
+    .list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+
+    .metric {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .metric-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .metric-name {
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pin-btn {
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.45);
+      font-size: 10px;
+      cursor: pointer;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .pin-btn:hover {
+      color: #38bdf8;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .metric-val {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.9);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-bg {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="header">
+      <span class="title">System</span>
+      <div class="mode-btns">
+        <button class="pill active" data-count="2">2</button>
+        <button class="pill" data-count="3">3</button>
+        <button class="pill" data-count="6">All</button>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <script>
+    const listEl = document.getElementById('list');
+    const modeBtns = document.querySelectorAll('.pill');
+
+    let order = ['cpu', 'gpu', 'ram', 'wifi', 'disk', 'npu'];
+    let visibleCount = 2;
+    let latestStats = {
+      cpu:  { label: 'CPU',  value: '--%', pct: 0 },
+      gpu:  { label: 'GPU',  value: '--%', pct: 0 },
+      ram:  { label: 'RAM',  value: '--%', pct: 0 },
+      wifi: { label: 'WiFi', value: '-- KB/s', pct: 0 },
+      disk: { label: 'Disk', value: '--%', pct: 0 },
+      npu:  { label: 'NPU',  value: 'N/A', pct: 0 }
+    };
+
+    function render() {
+      listEl.innerHTML = '';
+      order.slice(0, visibleCount).forEach((key, idx) => {
+        const item = latestStats[key];
+        const card = document.createElement('div');
+        card.className = 'metric';
+        card.innerHTML = `
+          <div class="metric-top">
+            <span class="metric-name">
+              ${item.label}
+              ${idx > 0 ? `<button class="pin-btn" data-key="${key}" title="Move to top">▲</button>` : ''}
+            </span>
+            <span class="metric-val">${item.value}</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, Math.max(0, item.pct))}%"></div></div>
+        `;
+        listEl.appendChild(card);
+      });
+
+      listEl.querySelectorAll('.pin-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.key;
+          order = [key, ...order.filter((k) => k !== key)];
+          window.widgetAPI.saveSysmonOrder(order);
+          render();
+        });
+      });
+    }
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        visibleCount = Number(btn.dataset.count);
+        modeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        const heights = { 2: 185, 3: 245, 6: 430 };
+        window.widgetAPI.resizeSysmon(heights[visibleCount]);
+        render();
+      });
+    });
+
+    // If user drags the bottom edge manually, automatically show more/fewer cards
+    window.addEventListener('resize', () => {
+      const approx = Math.max(2, Math.min(6, Math.floor((window.innerHeight - 60) / 58)));
+      if (approx !== visibleCount) {
+        visibleCount = approx;
+        render();
+      }
+    });
+
+    window.widgetAPI.getSysmonOrder().then((saved) => {
+      if (Array.isArray(saved) && saved.length === 6) order = saved;
+      render();
+    });
+
+    window.widgetAPI.onSysStats((stats) => {
+      latestStats = stats;
+      render();
+    });
+  </script>
+</body>
+</html>

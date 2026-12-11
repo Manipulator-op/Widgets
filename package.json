@@ -6,6 +6,12 @@
     "start": "electron ."
   },
   "devDependencies": {
-    "electron": "^33.0.0"
+    "electron": "^45.7.0"
+  },
+  "dependencies": {
+    "systeminformation": "^5.33.34"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
   }
 }
