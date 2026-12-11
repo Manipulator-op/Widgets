@@ -1,9 +1,41 @@
+const fs = require('fs');
 const path = require('path');
-const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain } = require('electron');
+const { pathToFileURL } = require('url');
+const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, dialog } = require('electron');
 
 let clockWindow = null;
 let islandWindow = null;
+let photoWindow = null;
+let weatherWindow = null;
 let tray = null;
+
+// Saves user preferences (photo folder, weather city) between restarts
+function getConfigPath() {
+  return path.join(app.getPath('userData'), 'config.json');
+}
+
+function loadConfig() {
+  try {
+    return JSON.parse(fs.readFileSync(getConfigPath(), 'utf8'));
+  } catch {
+    return { photoFolder: null, city: 'Bhopal' };
+  }
+}
+
+function saveConfig(partial) {
+  const updated = { ...loadConfig(), ...partial };
+  fs.writeFileSync(getConfigPath(), JSON.stringify(updated, null, 2));
+  return updated;
+}
+
+function readPhotosFromFolder(folderPath) {
+  if (!folderPath || !fs.existsSync(folderPath)) return [];
+  const allowed = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+  return fs
+    .readdirSync(folderPath)
+    .filter((f) => allowed.has(path.extname(f).toLowerCase()))
+    .map((f) => pathToFileURL(path.join(folderPath, f)).href);
+}
 
 function createTrayIcon() {
   const size = 16;
@@ -24,22 +56,25 @@ function createTrayIcon() {
   return nativeImage.createFromBitmap(buf, { width: size, height: size });
 }
 
-function createClockWidget() {
-  clockWindow = new BrowserWindow({
-    width: 300,
-    height: 150,
+function createWidgetWindow({ width, height, x, y, file }) {
+  const win = new BrowserWindow({
+    width,
+    height,
+    x,
+    y,
     transparent: true,
     frame: false,
     resizable: false,
     skipTaskbar: true,
     hasShadow: false,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true
     }
   });
-
-  clockWindow.loadFile('index.html');
+  win.loadFile(file);
+  return win;
 }
 
 function createDynamicIsland() {
@@ -66,57 +101,62 @@ function createDynamicIsland() {
     }
   });
 
-  // Keeps the island above normal windows at the top edge
   islandWindow.setAlwaysOnTop(true, 'screen-saver');
-  // Lets clicks pass through transparent areas while still detecting hover
   islandWindow.setIgnoreMouseEvents(true, { forward: true });
-
   islandWindow.loadFile('island.html');
 }
 
+// IPC handlers
 ipcMain.on('island-ignore-mouse', (_event, ignore) => {
   if (islandWindow) {
     islandWindow.setIgnoreMouseEvents(ignore, { forward: true });
   }
 });
 
+ipcMain.handle('pick-photo-folder', async () => {
+  const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+  if (result.canceled || !result.filePaths.length) return [];
+  const folder = result.filePaths[0];
+  saveConfig({ photoFolder: folder });
+  return readPhotosFromFolder(folder);
+});
+
+ipcMain.handle('get-photos', () => {
+  const { photoFolder } = loadConfig();
+  return readPhotosFromFolder(photoFolder);
+});
+
+ipcMain.handle('get-city', () => loadConfig().city || 'Bhopal');
+
+ipcMain.handle('save-city', (_event, city) => {
+  saveConfig({ city });
+  return city;
+});
+
+function toggleWindow(win) {
+  win.isVisible() ? win.hide() : win.show();
+}
+
 function createTray() {
   tray = new Tray(createTrayIcon());
   tray.setToolTip('My Desktop Widgets');
 
   const menu = Menu.buildFromTemplate([
-    {
-      label: 'Show / Hide Clock',
-      click: () => {
-        clockWindow.isVisible() ? clockWindow.hide() : clockWindow.show();
-      }
-    },
-    {
-      label: 'Show / Hide Dynamic Island',
-      click: () => {
-        islandWindow.isVisible() ? islandWindow.hide() : islandWindow.show();
-      }
-    },
-    {
-      label: 'Clock Always on Top',
-      type: 'checkbox',
-      checked: false,
-      click: (menuItem) => {
-        clockWindow.setAlwaysOnTop(menuItem.checked);
-      }
-    },
+    { label: 'Show / Hide Dynamic Island', click: () => toggleWindow(islandWindow) },
+    { label: 'Show / Hide Clock', click: () => toggleWindow(clockWindow) },
+    { label: 'Show / Hide Weather', click: () => toggleWindow(weatherWindow) },
+    { label: 'Show / Hide Photos', click: () => toggleWindow(photoWindow) },
     { type: 'separator' },
-    {
-      label: 'Quit',
-      click: () => app.quit()
-    }
+    { label: 'Quit', click: () => app.quit() }
   ]);
 
   tray.setContextMenu(menu);
 }
 
 app.whenReady().then(() => {
-  createClockWidget();
+  clockWindow = createWidgetWindow({ width: 300, height: 150, x: 40, y: 80, file: 'index.html' });
+  weatherWindow = createWidgetWindow({ width: 300, height: 160, x: 40, y: 245, file: 'weather.html' });
+  photoWindow = createWidgetWindow({ width: 280, height: 280, x: 360, y: 80, file: 'photos.html' });
   createDynamicIsland();
   createTray();
 });

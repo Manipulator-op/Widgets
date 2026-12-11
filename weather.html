@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #ffffff;
+      user-select: none;
+      padding: 10px;
+    }
+
+    .card {
+      -webkit-app-region: drag;
+      cursor: grab;
+      width: 280px;
+      height: 140px;
+      border-radius: 22px;
+      background: rgba(18, 22, 34, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .city-btn {
+      -webkit-app-region: no-drag;
+      background: none;
+      border: none;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 6px;
+      margin-left: -6px;
+      border-radius: 8px;
+    }
+
+    .city-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .city-input {
+      -webkit-app-region: no-drag;
+      display: none;
+      width: 140px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(0, 0, 0, 0.45);
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .icon {
+      font-size: 28px;
+    }
+
+    .main-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .temp {
+      font-size: 40px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .desc {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .meta {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.65);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top-row">
+      <div>
+        <button class="city-btn" id="city-btn" title="Click to change city">Loading...</button>
+        <input class="city-input" id="city-input" placeholder="Type city + Enter" />
+      </div>
+      <div class="icon" id="icon">⛅</div>
+    </div>
+
+    <div class="main-row">
+      <div class="temp" id="temp">--°</div>
+      <div class="desc" id="desc">Fetching weather...</div>
+    </div>
+
+    <div class="meta" id="meta">Feels like --° · Wind -- km/h</div>
+  </div>
+
+  <script>
+    const cityBtn = document.getElementById('city-btn');
+    const cityInput = document.getElementById('city-input');
+
+    function weatherLabel(code) {
+      if (code === 0) return { text: 'Clear sky', icon: '☀️' };
+      if (code <= 3) return { text: 'Partly cloudy', icon: '⛅' };
+      if (code <= 48) return { text: 'Foggy', icon: '🌫️' };
+      if (code <= 67) return { text: 'Rainy', icon: '🌧️' };
+      if (code <= 77) return { text: 'Snow', icon: '❄️' };
+      if (code <= 82) return { text: 'Showers', icon: '🌦️' };
+      return { text: 'Thunderstorm', icon: '⛈️' };
+    }
+
+    async function loadWeather(cityName) {
+      try {
+        cityBtn.textContent = cityName;
+        const geoRes = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1`
+        );
+        const geo = await geoRes.json();
+        if (!geo.results || !geo.results.length) {
+          document.getElementById('desc').textContent = 'City not found';
+          return;
+        }
+
+        const { latitude, longitude, name } = geo.results[0];
+        cityBtn.textContent = name;
+
+        const wRes = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m`
+        );
+        const data = await wRes.json();
+        const cur = data.current;
+        const info = weatherLabel(cur.weather_code);
+
+        document.getElementById('temp').textContent = `${Math.round(cur.temperature_2m)}°C`;
+        document.getElementById('desc').textContent = info.text;
+        document.getElementById('icon').textContent = info.icon;
+        document.getElementById('meta').textContent =
+          `Feels like ${Math.round(cur.apparent_temperature)}° · Wind ${Math.round(cur.wind_speed_10m)} km/h`;
+      } catch {
+        document.getElementById('desc').textContent = 'Offline / retry later';
+      }
+    }
+
+    cityBtn.addEventListener('click', () => {
+      cityBtn.style.display = 'none';
+      cityInput.style.display = 'inline-block';
+      cityInput.value = cityBtn.textContent;
+      cityInput.focus();
+      cityInput.select();
+    });
+
+    async function finishEdit() {
+      const nextCity = cityInput.value.trim();
+      cityInput.style.display = 'none';
+      cityBtn.style.display = 'inline-block';
+      if (nextCity) {
+        await window.widgetAPI.saveCity(nextCity);
+        loadWeather(nextCity);
+      }
+    }
+
+    cityInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') finishEdit();
+      if (e.key === 'Escape') {
+        cityInput.style.display = 'none';
+        cityBtn.style.display = 'inline-block';
+      }
+    });
+    cityInput.addEventListener('blur', finishEdit);
+
+    window.widgetAPI.getCity().then((city) => {
+      loadWeather(city);
+      setInterval(() => loadWeather(cityBtn.textContent), 15 * 60 * 1000);
+    });
+  </script>
+</body>
+</html>
