@@ -1,18 +1,33 @@
 {
   "name": "my-widgets",
   "version": "1.0.0",
+  "description": "Custom Transparent Windows Widgets & Dynamic Island",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder"
   },
-  "devDependencies": {
-    "electron": "^45.7.0"
+  "build": {
+    "appId": "com.mywidgets.app",
+    "productName": "My Widgets",
+    "asarUnpack": [
+      "media-bridge.ps1",
+      "sys-control.ps1"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   },
   "dependencies": {
-    "googleapis": "^191.0.0",
-    "systeminformation": "^5.33.34"
+    "googleapis": "...keep your version...",
+    "systeminformation": "...keep your version..."
   },
-  "allowScripts": {
-    "electron@33.4.11": true
+  "devDependencies": {
+    "electron": "...keep your version...",
+    "electron-builder": "...keep your version..."
   }
 }
