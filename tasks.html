@@ -5,118 +5,83 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: transparent;
-      overflow: hidden;
+      background: transparent; overflow: hidden;
       font-family: 'Segoe UI', system-ui, sans-serif;
-      color: #ffffff;
-      user-select: none;
-      padding: 8px;
-      height: 100vh;
+      color: #ffffff; user-select: none; padding: 8px; height: 100vh;
     }
     .panel {
-      width: 100%;
-      height: 100%;
-      border-radius: 22px;
+      width: 100%; height: 100%; border-radius: 22px;
       background: rgba(18, 22, 34, 0.56);
       border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+      position: relative;
     }
-    .header {
-      -webkit-app-region: drag;
-      cursor: grab;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .title { font-size: 13px; font-weight: 600; }
-    .refresh-btn {
-      -webkit-app-region: no-drag;
+    .header { -webkit-app-region: drag; cursor: grab; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    /* Custom Glass Dropdown */
+    .dd-wrap { -webkit-app-region: no-drag; position: relative; }
+    .dd-btn {
+      display: flex; align-items: center; gap: 6px;
       background: rgba(255, 255, 255, 0.12);
-      border: none;
-      color: #ffffff;
-      font-size: 12px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .add-row {
-      -webkit-app-region: no-drag;
-      display: flex;
-      gap: 6px;
-    }
-    .add-input {
-      flex: 1;
-      padding: 6px 10px;
-      border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(0, 0, 0, 0.35);
-      color: #ffffff;
-      font-size: 12px;
-      outline: none;
+      color: #ffffff; font-size: 12px; font-weight: 600;
+      padding: 5px 11px; border-radius: 999px; cursor: pointer;
+      max-width: 190px;
     }
-    .add-btn {
-      padding: 6px 12px;
-      border-radius: 10px;
-      border: none;
-      background: rgba(56, 189, 248, 0.4);
-      color: #ffffff;
-      font-size: 13px;
-      cursor: pointer;
+    .dd-btn:hover { background: rgba(255, 255, 255, 0.2); }
+    .dd-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dd-menu {
+      display: none; position: absolute; top: 34px; left: 0; min-width: 175px; z-index: 20;
+      background: rgba(20, 24, 38, 0.84);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px; padding: 5px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
-    .list {
-      -webkit-app-region: no-drag;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      overflow-y: auto;
-      flex: 1;
+    .dd-menu.open { display: flex; flex-direction: column; gap: 3px; }
+    .dd-item {
+      text-align: left; background: transparent; border: none; color: rgba(255, 255, 255, 0.88);
+      font-size: 12px; padding: 7px 10px; border-radius: 9px; cursor: pointer;
+      display: flex; align-items: center; gap: 7px;
     }
-    .task {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      background: rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 13px;
+    .dd-item:hover { background: rgba(255, 255, 255, 0.14); }
+    .dd-item.active { background: rgba(56, 189, 248, 0.28); color: #ffffff; font-weight: 600; }
+
+    .refresh-btn {
+      -webkit-app-region: no-drag; background: rgba(255, 255, 255, 0.12);
+      border: none; color: #ffffff; font-size: 12px; padding: 3px 9px; border-radius: 999px; cursor: pointer;
     }
-    .check {
-      width: 17px;
-      height: 17px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.6);
-      background: transparent;
-      cursor: pointer;
-      flex-shrink: 0;
+    .add-row { -webkit-app-region: no-drag; display: flex; gap: 6px; }
+    .add-input {
+      flex: 1; padding: 6px 10px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.3);
+      color: #ffffff; font-size: 12px; outline: none;
     }
+    .add-btn { padding: 6px 12px; border-radius: 10px; border: none; background: rgba(56, 189, 248, 0.45); color: #ffffff; cursor: pointer; }
+    .list { -webkit-app-region: no-drag; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; flex: 1; }
+    .task { display: flex; align-items: center; gap: 9px; background: rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 7px 10px; font-size: 13px; }
+    .check { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.6); background: transparent; cursor: pointer; flex-shrink: 0; }
     .check:hover { background: rgba(34, 197, 94, 0.4); border-color: #22c55e; }
-    .empty {
-      margin: auto;
-      text-align: center;
-      font-size: 12px;
-      color: rgba(255, 255, 255, 0.78);
-    }
+    .empty { margin: auto; text-align: center; font-size: 12px; color: rgba(255, 255, 255, 0.78); }
     .connect-btn {
-      -webkit-app-region: no-drag;
-      margin-top: 10px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.7);
-      background: rgba(56, 189, 248, 0.28);
-      color: #ffffff;
-      font-size: 12px;
-      cursor: pointer;
+      -webkit-app-region: no-drag; margin-top: 10px; padding: 7px 14px; border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.7); background: rgba(56, 189, 248, 0.28); color: #ffffff; font-size: 12px; cursor: pointer;
     }
   </style>
 </head>
 <body>
   <div class="panel">
     <div class="header">
-      <span class="title">✅ Google Tasks</span>
+      <div class="dd-wrap" id="dd-wrap" style="display:none;">
+        <button class="dd-btn" id="dd-btn">
+          <span>✅</span>
+          <span class="dd-label" id="dd-label">Tasks</span>
+          <span style="font-size:10px;opacity:0.75;">▾</span>
+        </button>
+        <div class="dd-menu" id="dd-menu"></div>
+      </div>
+      <span id="fallback-title" style="font-size:13px;font-weight:600;">✅ Google Tasks</span>
       <button class="refresh-btn" id="refresh-btn">↻</button>
     </div>
 
@@ -125,74 +90,86 @@
       <button class="add-btn" id="add-btn">+</button>
     </div>
 
-    <div class="list" id="list">
-      <div class="empty">Loading...</div>
-    </div>
+    <div class="list" id="list"><div class="empty">Loading...</div></div>
   </div>
 
   <script>
     const listEl = document.getElementById('list');
+    const ddWrap = document.getElementById('dd-wrap');
+    const ddBtn = document.getElementById('dd-btn');
+    const ddLabel = document.getElementById('dd-label');
+    const ddMenu = document.getElementById('dd-menu');
+    const fallbackTitle = document.getElementById('fallback-title');
     const addRow = document.getElementById('add-row');
     const newTaskInput = document.getElementById('new-task');
-    let currentListId = '@default';
+    let currentListId = null;
+
+    ddBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ddMenu.classList.toggle('open');
+    });
+    document.addEventListener('click', () => ddMenu.classList.remove('open'));
 
     function render(res) {
-      if (res.status === 'no-credentials') {
+      if (res.status !== 'ok') {
+        ddWrap.style.display = 'none';
+        fallbackTitle.style.display = 'inline';
         addRow.style.display = 'none';
-        listEl.innerHTML = `<div class="empty">Place <b>google-credentials.json</b> in E:\\Widgets and click ↻</div>`;
-        return;
-      }
-      if (res.status === 'signed-out') {
-        addRow.style.display = 'none';
-        listEl.innerHTML = `<div class="empty">Connect your Google account<br><button class="connect-btn" id="sign-in">Sign in with Google</button></div>`;
-        document.getElementById('sign-in').addEventListener('click', async () => {
-          await window.widgetAPI.googleSignIn();
-          load();
-        });
+        listEl.innerHTML = `<div class="empty">Sign in via Control Center → Google Tasks<br><button class="connect-btn" id="open-cc">Open Control Center</button></div>`;
+        document.getElementById('open-cc').addEventListener('click', () => window.widgetAPI.openDashboard());
         return;
       }
 
+      currentListId = res.activeListId;
+      fallbackTitle.style.display = 'none';
+      ddWrap.style.display = 'block';
+      const activeList = res.lists.find((l) => l.id === currentListId) || res.lists[0];
+      ddLabel.textContent = activeList ? activeList.title : 'Tasks';
+
+      ddMenu.innerHTML = '';
+      res.lists.forEach((l) => {
+        const item = document.createElement('button');
+        item.className = `dd-item ${l.id === currentListId ? 'active' : ''}`;
+        item.innerHTML = `<span>✅</span><span>${l.title}</span>`;
+        item.addEventListener('click', () => {
+          ddMenu.classList.remove('open');
+          load(l.id);
+        });
+        ddMenu.appendChild(item);
+      });
+
       addRow.style.display = 'flex';
-      currentListId = res.listId || '@default';
       if (!res.items.length) {
         listEl.innerHTML = `<div class="empty">All caught up! ✨</div>`;
         return;
       }
-
       listEl.innerHTML = '';
       res.items.forEach((t) => {
         const row = document.createElement('div');
         row.className = 'task';
         row.innerHTML = `<button class="check" title="Mark complete"></button><span>${t.title}</span>`;
-        row.querySelector('.check').addEventListener('click', async () => {
-          const updated = await window.widgetAPI.completeTask(t.listId, t.id);
-          render(updated);
-        });
+        row.querySelector('.check').addEventListener('click', async () => render(await window.widgetAPI.completeTask(t.listId, t.id)));
         listEl.appendChild(row);
       });
     }
 
-    async function load() {
-      try {
-        render(await window.widgetAPI.getTasks());
-      } catch {
-        listEl.innerHTML = `<div class="empty">Could not load tasks. Click ↻</div>`;
-      }
+    async function load(listId = currentListId) {
+      try { render(await window.widgetAPI.getTasks(listId)); }
+      catch { listEl.innerHTML = `<div class="empty">Could not load tasks. Click ↻</div>`; }
     }
 
-    async function handleAdd() {
+    document.getElementById('add-btn').addEventListener('click', async () => {
       const title = newTaskInput.value.trim();
       if (!title) return;
       newTaskInput.value = '';
       render(await window.widgetAPI.addTask(currentListId, title));
-    }
+    });
+    newTaskInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('add-btn').click(); });
+    document.getElementById('refresh-btn').addEventListener('click', () => load());
 
-    document.getElementById('add-btn').addEventListener('click', handleAdd);
-    newTaskInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAdd(); });
-    document.getElementById('refresh-btn').addEventListener('click', load);
-
+    window.widgetAPI.onGoogleAuthChanged(() => load());
     load();
-    setInterval(load, 5 * 60 * 1000);
+    setInterval(() => load(), 5 * 60 * 1000);
   </script>
 </body>
 </html>

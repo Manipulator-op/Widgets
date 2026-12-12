@@ -3,127 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: transparent;
-      overflow: hidden;
+      background: transparent; overflow: hidden;
       font-family: 'Segoe UI', system-ui, sans-serif;
-      color: #ffffff;
-      user-select: none;
-      padding: 10px;
+      color: #ffffff; user-select: none; padding: 10px;
+      height: 100vh;
     }
-
     .frame {
-      -webkit-app-region: drag;
-      cursor: grab;
-      position: relative;
-      width: 260px;
-      height: 260px;
-      border-radius: 24px;
-      overflow: hidden;
+      -webkit-app-region: drag; cursor: grab;
+      position: relative; width: 100%; height: 100%;
+      border-radius: 24px; overflow: hidden;
       background: rgba(18, 22, 34, 0.55);
       border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: flex; align-items: center; justify-content: center;
     }
-
-    #photo {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
-      transition: opacity 0.6s ease;
-    }
-
-    #photo.visible {
-      opacity: 1;
-    }
-
-    .empty-state {
-      -webkit-app-region: no-drag;
-      text-align: center;
-      padding: 20px;
-      cursor: pointer;
-    }
-
-    .empty-state p {
-      font-size: 13px;
-      color: rgba(255, 255, 255, 0.85);
-      margin-top: 8px;
-    }
-
-    .pick-btn {
-      -webkit-app-region: no-drag;
-      margin-top: 12px;
-      padding: 8px 16px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: rgba(255, 255, 255, 0.16);
-      color: #ffffff;
-      font-size: 12px;
-      cursor: pointer;
-    }
-
-    .pick-btn:hover {
-      background: rgba(255, 255, 255, 0.28);
-    }
-
+    #photo { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s ease; }
+    #photo.visible { opacity: 1; }
+    .empty-state { text-align: center; padding: 20px; font-size: 12px; color: rgba(255, 255, 255, 0.8); }
     .controls {
       -webkit-app-region: no-drag;
-      position: absolute;
-      bottom: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      gap: 8px;
-      opacity: 0;
-      transition: opacity 0.2s ease;
-      background: rgba(12, 14, 20, 0.68);
-      padding: 5px 10px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 10px; opacity: 0; transition: opacity 0.2s ease;
+      background: rgba(12, 14, 20, 0.68); padding: 4px 10px; border-radius: 999px;
     }
-
-    .frame:hover .controls.active {
-      opacity: 1;
-    }
-
-    .ctrl-btn {
-      background: none;
-      border: none;
-      color: #ffffff;
-      font-size: 13px;
-      cursor: pointer;
-      padding: 2px 6px;
-      border-radius: 6px;
-    }
-
-    .ctrl-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
-    }
+    .frame:hover .controls.active { opacity: 1; }
+    .ctrl-btn { background: none; border: none; color: #ffffff; font-size: 13px; cursor: pointer; padding: 2px 6px; }
   </style>
 </head>
 <body>
   <div class="frame">
-    <img id="photo" alt="Slideshow photo" style="display: none;" />
-
-    <div class="empty-state" id="empty-state">
-      <div style="font-size: 28px;">🖼️</div>
-      <p>Pick a folder of family or friends photos</p>
-      <button class="pick-btn" id="empty-pick">Choose Folder</button>
-    </div>
-
+    <img id="photo" alt="Photo" style="display:none;" />
+    <div class="empty-state" id="empty-state">🖼️<br><br>Choose a photo folder in the<br><b>Control Center → Photos</b></div>
     <div class="controls" id="controls">
-      <button class="ctrl-btn" id="prev-btn" title="Previous">◀</button>
-      <button class="ctrl-btn" id="folder-btn" title="Change Folder">📁</button>
-      <button class="ctrl-btn" id="next-btn" title="Next">▶</button>
+      <button class="ctrl-btn" id="prev-btn">◀</button>
+      <button class="ctrl-btn" id="next-btn">▶</button>
     </div>
   </div>
 
@@ -131,26 +46,19 @@
     const img = document.getElementById('photo');
     const emptyState = document.getElementById('empty-state');
     const controls = document.getElementById('controls');
-
-    let photos = [];
-    let currentIndex = 0;
-    let timer = null;
+    let photos = [], currentIndex = 0, intervalSec = 10, timer = null;
 
     function showPhoto(index) {
       if (!photos.length) return;
       currentIndex = (index + photos.length) % photos.length;
       img.classList.remove('visible');
-      setTimeout(() => {
-        img.src = photos[currentIndex];
-      }, 250);
+      setTimeout(() => { img.src = photos[currentIndex]; }, 220);
     }
+    img.addEventListener('load', () => img.classList.add('visible'));
 
-    img.addEventListener('load', () => {
-      img.classList.add('visible');
-    });
-
-    function startSlideshow(list) {
-      photos = list || [];
+    function startSlideshow(data) {
+      if (data.photos) photos = data.photos;
+      if (data.interval) intervalSec = Math.max(1, Number(data.interval));
       if (timer) clearInterval(timer);
 
       if (!photos.length) {
@@ -159,28 +67,18 @@
         controls.classList.remove('active');
         return;
       }
-
       emptyState.style.display = 'none';
       img.style.display = 'block';
       controls.classList.add('active');
-      showPhoto(0);
-
-      // Switches photo every 8 seconds
-      timer = setInterval(() => showPhoto(currentIndex + 1), 8000);
+      showPhoto(currentIndex);
+      timer = setInterval(() => showPhoto(currentIndex + 1), intervalSec * 1000);
     }
 
-    async function chooseFolder() {
-      const list = await window.widgetAPI.pickPhotoFolder();
-      if (list && list.length) startSlideshow(list);
-    }
-
-    document.getElementById('empty-pick').addEventListener('click', chooseFolder);
-    document.getElementById('folder-btn').addEventListener('click', chooseFolder);
     document.getElementById('prev-btn').addEventListener('click', () => showPhoto(currentIndex - 1));
     document.getElementById('next-btn').addEventListener('click', () => showPhoto(currentIndex + 1));
 
-    // Load previously chosen folder on startup
-    window.widgetAPI.getPhotos().then(startSlideshow);
+    window.widgetAPI.getPhotoSettings().then(startSlideshow);
+    window.widgetAPI.onPhotosUpdate(startSlideshow);
   </script>
 </body>
 </html>

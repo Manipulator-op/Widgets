@@ -45,6 +45,7 @@
     }
     .refresh-btn:hover { background: rgba(255, 255, 255, 0.24); }
     .list {
+      -webkit-app-region: no-drag;
       display: flex;
       flex-direction: column;
       gap: 7px;
@@ -105,16 +106,9 @@
     async function load() {
       try {
         const res = await window.widgetAPI.getCalendarEvents();
-        if (res.status === 'no-credentials') {
-          listEl.innerHTML = `<div class="empty">Place <b>google-credentials.json</b> in E:\\Widgets and click ↻</div>`;
-          return;
-        }
-        if (res.status === 'signed-out') {
-          listEl.innerHTML = `<div class="empty">Connect your Google account<br><button class="connect-btn" id="sign-in">Sign in with Google</button></div>`;
-          document.getElementById('sign-in').addEventListener('click', async () => {
-            await window.widgetAPI.googleSignIn();
-            load();
-          });
+        if (res.status !== 'ok') {
+          listEl.innerHTML = `<div class="empty">Sign in via Control Center → Google Calendar<br><button class="connect-btn" id="open-cc">Open Control Center</button></div>`;
+          document.getElementById('open-cc').addEventListener('click', () => window.widgetAPI.openDashboard());
           return;
         }
         if (!res.items.length) {
@@ -133,6 +127,7 @@
     }
 
     document.getElementById('refresh-btn').addEventListener('click', load);
+    window.widgetAPI.onGoogleAuthChanged(load);
     load();
     setInterval(load, 5 * 60 * 1000);
   </script>

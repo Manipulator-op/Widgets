@@ -4,226 +4,428 @@
   <meta charset="UTF-8" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
-      background: transparent;
-      overflow: hidden;
+      background: transparent; overflow: hidden;
       font-family: 'Segoe UI', system-ui, sans-serif;
-      color: #ffffff;
-      user-select: none;
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      padding-top: 4px;
+      color: #ffffff; user-select: none;
+      display: flex; justify-content: center; align-items: flex-start;
       height: 100vh;
     }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
-    .island {
-      width: 190px;
-      height: 34px;
-      background: rgba(12, 14, 20, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 999px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-      overflow: hidden;
-      cursor: pointer;
-      transition:
-        width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-        height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-        border-radius 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    #wake-strip {
+      position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+      width: 260px; height: 6px; z-index: 50; background: transparent;
     }
 
-    .island.expanded {
-      width: 370px;
-      height: 108px;
-      border-radius: 26px;
-      background: rgba(12, 14, 20, 0.96);
-    }
-
-    .compact-view {
-      height: 34px;
-      padding: 0 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 12px;
-      font-weight: 500;
-      transition: opacity 0.18s ease;
-    }
-
-    .island.expanded .compact-view {
-      opacity: 0;
-      height: 0;
-      overflow: hidden;
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #38bdf8;
-      box-shadow: 0 0 8px #38bdf8;
-      flex-shrink: 0;
-    }
-
-    .compact-text {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 110px;
-      color: rgba(255, 255, 255, 0.88);
-    }
-
-    .expanded-view {
-      opacity: 0;
-      pointer-events: none;
-      padding: 16px 18px;
-      height: 108px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      transition: opacity 0.22s ease 0.08s;
-    }
-
-    .island.expanded .expanded-view {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .left-group {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .cover {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #38bdf8, #6366f1);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      flex-shrink: 0;
-    }
-
-    .meta {
-      min-width: 0;
-    }
-
-    .meta-title {
-      font-size: 14px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 165px;
-    }
-
-    .meta-sub {
-      font-size: 12px;
-      color: rgba(255, 255, 255, 0.65);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 165px;
-      margin-top: 2px;
-    }
-
-    .controls {
-      display: flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .btn {
-      width: 32px;
+    .notch {
+      width: 280px;
       height: 32px;
-      border-radius: 50%;
-      border: none;
-      background: rgba(255, 255, 255, 0.14);
-      color: #ffffff;
-      font-size: 12px;
-      cursor: pointer;
+      background: #090b10;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-top: none;
+      border-radius: 0 0 18px 18px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      transform: translateY(0);
+      opacity: 1;
+      transition:
+        width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.25s ease;
+    }
+    .notch.compact-slim { width: 195px; }
+    .notch.auto-hidden { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+    .notch.expanded { width: 460px !important; height: 270px; border-radius: 0 0 26px 26px; }
+
+    /* Compact notch bar: 3-column grid keeps time dead-center */
+    .compact {
+      height: 32px; padding: 0 14px;
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      font-size: 11px; font-weight: 500;
+    }
+    .notch.compact-slim .compact {
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .notch.expanded .compact { display: none; }
+    .c-left { display: flex; align-items: center; gap: 7px; color: rgba(255, 255, 255, 0.85); }
+    .c-center { font-weight: 600; font-size: 12px; color: #ffffff; text-align: center; }
+    .c-right { display: flex; align-items: center; justify-content: flex-end; gap: 7px; color: rgba(255, 255, 255, 0.85); }
+
+    .wifi-svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+
+    /* 5-Bar Song Visualizer */
+    .viz { display: flex; align-items: flex-end; gap: 2.5px; height: 14px; }
+    .viz span { width: 2.5px; height: 4px; border-radius: 2px; background: #ffffff; transition: height 0.2s ease; }
+    .viz.playing span { animation: bounce 0.9s ease-in-out infinite; }
+    .viz.playing span:nth-child(1) { animation-delay: 0.0s; }
+    .viz.playing span:nth-child(2) { animation-delay: 0.18s; }
+    .viz.playing span:nth-child(3) { animation-delay: 0.35s; }
+    .viz.playing span:nth-child(4) { animation-delay: 0.12s; }
+    .viz.playing span:nth-child(5) { animation-delay: 0.28s; }
+    @keyframes bounce { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+    .viz.lg { height: 22px; gap: 3.5px; }
+    .viz.lg span { width: 3.5px; height: 5px; }
+    .viz.lg.playing span { animation: bounceLg 0.85s ease-in-out infinite; }
+    @keyframes bounceLg { 0%, 100% { height: 5px; } 50% { height: 22px; } }
+
+    /* Expanded Hub */
+    .exp {
+      opacity: 0; pointer-events: none; padding: 10px 16px 14px; height: 270px;
+      display: flex; flex-direction: column; gap: 10px; transition: opacity 0.2s ease 0.08s;
+    }
+    .notch.expanded .exp { opacity: 1; pointer-events: auto; }
+
+    .top-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 7px; font-size: 11px;
+    }
+    .tabs { display: flex; gap: 5px; }
+    .pill-btn {
+      border: none; background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.78);
+      font-size: 11px; padding: 3px 9px; border-radius: 999px; cursor: pointer;
+    }
+    .pill-btn:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+    .pill-btn.active { background: #ffffff; color: #090b10; font-weight: 600; }
+    .top-right { display: flex; align-items: center; gap: 8px; color: rgba(255, 255, 255, 0.78); }
+
+    .view { display: none; flex: 1; flex-direction: column; gap: 10px; min-height: 0; }
+    .view.active { display: flex; }
+
+    .music-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: rgba(255, 255, 255, 0.05); padding: 12px 14px; border-radius: 16px;
+    }
+    .m-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .cover {
+      width: 52px; height: 52px; border-radius: 12px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;
+    }
+    .t-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+    .t-sub { font-size: 12px; color: rgba(255, 255, 255, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; margin-top: 2px; }
+    .m-controls { display: flex; justify-content: center; gap: 18px; }
+    .m-btn {
+      width: 36px; height: 36px; border-radius: 50%; border: none;
+      background: rgba(255, 255, 255, 0.12); color: #ffffff; font-size: 14px; cursor: pointer;
+    }
+    .m-btn:hover { background: rgba(255, 255, 255, 0.24); }
+    .m-btn.play { width: 42px; height: 42px; background: #ffffff; color: #090b10; font-size: 15px; }
+
+    .sliders-row { display: flex; gap: 10px; margin-top: auto; }
+    .slider-box {
+      flex: 1; display: flex; align-items: center; gap: 7px;
+      background: rgba(255, 255, 255, 0.05); padding: 7px 10px; border-radius: 12px; font-size: 12px;
+    }
+    .slider-box input[type="range"] {
+      -webkit-appearance: none; appearance: none; flex: 1; height: 5px;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.22); outline: none;
+    }
+    .slider-box input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #ffffff; cursor: pointer;
     }
 
-    .btn:hover { background: rgba(255, 255, 255, 0.28); }
+    .split { display: flex; gap: 12px; flex: 1; min-height: 0; }
+    .box {
+      flex: 1; background: rgba(255, 255, 255, 0.04); border-radius: 16px;
+      padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .cal-month { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 10px; }
+    .cal-hdr { color: rgba(255, 255, 255, 0.45); font-weight: 600; }
+    .cal-cell { padding: 3px 0; border-radius: 6px; color: rgba(255, 255, 255, 0.85); }
+    .cal-cell.today { background: #ffffff; color: #090b10; font-weight: 700; }
+
+    .timer-num { font-size: 30px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+    .t-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+    .t-btn {
+      border: none; background: rgba(255, 255, 255, 0.1); color: #ffffff;
+      font-size: 11px; padding: 5px 10px; border-radius: 9px; cursor: pointer;
+    }
+    .t-btn:hover { background: rgba(255, 255, 255, 0.2); }
+    .t-btn.primary { background: #ffffff; color: #090b10; font-weight: 600; flex: 1; }
+    .t-input {
+      width: 58px; padding: 4px 6px; border-radius: 8px; text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.45);
+      color: #ffffff; font-size: 11px; outline: none;
+    }
   </style>
 </head>
-<body>
-  <div class="island" id="island">
-    <div class="compact-view">
-      <div class="status-dot" id="dot"></div>
-      <span class="compact-text" id="compact-text">Ready</span>
-      <span id="mini-clock">00:00</span>
+<body data-keep-dark="true">
+  <div id="wake-strip"></div>
+
+  <div class="notch" id="notch">
+    <div class="compact">
+      <div class="c-left">
+        <div class="viz" id="viz-sm"><span></span><span></span><span></span><span></span><span></span></div>
+        <span id="c-status">Ready</span>
+      </div>
+      <div class="c-center" id="mini-clock">00:00</div>
+      <div class="c-right" id="c-right">
+        <span id="c-bat" style="display:none;"></span>
+        <span id="c-wifi">
+          <svg class="wifi-svg" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+        </span>
+      </div>
     </div>
 
-    <div class="expanded-view">
-      <div class="left-group">
-        <div class="cover">♪</div>
-        <div class="meta">
-          <div class="meta-title" id="track-title">Dynamic Island</div>
-          <div class="meta-sub" id="track-sub">Nothing playing</div>
+    <div class="exp">
+      <div class="top-bar">
+        <div class="tabs">
+          <button class="pill-btn active" data-view="music">♪ Music</button>
+          <button class="pill-btn" data-view="focus">📅 Focus</button>
+          <button class="pill-btn" id="autohide-btn">Auto-Hide</button>
+        </div>
+        <div class="top-right">
+          <span id="wifi-badge">
+            <svg class="wifi-svg" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+            <span id="wifi-name">WiFi</span>
+          </span>
+          <span id="bt-badge">🔵 0</span>
+          <span id="bat-badge" style="display:none;">🔋</span>
+          <button class="pill-btn" id="open-panel">⚙</button>
         </div>
       </div>
-      <div class="controls">
-        <button class="btn" id="prev-btn">⏮</button>
-        <button class="btn" id="play-btn">▶</button>
-        <button class="btn" id="next-btn">⏭</button>
+
+      <div class="view active" id="view-music">
+        <div class="music-card">
+          <div class="m-left">
+            <div class="cover">♪</div>
+            <div>
+              <div class="t-title" id="track-title">Dynamic Island</div>
+              <div class="t-sub" id="track-sub">Nothing playing</div>
+            </div>
+          </div>
+          <div class="viz lg" id="viz-lg"><span></span><span></span><span></span><span></span><span></span></div>
+        </div>
+
+        <div class="m-controls">
+          <button class="m-btn" id="prev-btn">⏮</button>
+          <button class="m-btn play" id="play-btn">▶</button>
+          <button class="m-btn" id="next-btn">⏭</button>
+        </div>
+
+        <div class="sliders-row" id="sliders-row">
+          <div class="slider-box" id="vol-box">
+            <span>🔊</span><input type="range" id="vol-slider" min="0" max="100" value="50" />
+          </div>
+          <div class="slider-box" id="bri-box">
+            <span>☀️</span><input type="range" id="bri-slider" min="5" max="100" value="70" />
+          </div>
+        </div>
+      </div>
+
+      <div class="view" id="view-focus">
+        <div class="split">
+          <div class="box" id="cal-box">
+            <div class="cal-month" id="cal-month"></div>
+            <div class="cal-grid" id="cal-grid"></div>
+          </div>
+
+          <div class="box" id="timer-box">
+            <div class="timer-num" id="timer-display">25:00</div>
+            <div class="t-row">
+              <button class="t-btn primary" id="timer-toggle">Start</button>
+              <button class="t-btn" id="timer-reset">Reset</button>
+            </div>
+            <div class="t-row">
+              <button class="t-btn" data-min="5">5m</button>
+              <button class="t-btn" data-min="15">15m</button>
+              <button class="t-btn" data-min="25">25m</button>
+              <button class="t-btn" data-min="50">50m</button>
+            </div>
+            <div class="t-row">
+              <input type="number" class="t-input" id="custom-min" min="1" max="180" placeholder="Min" />
+              <button class="t-btn" id="set-custom-min">Set</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
-    const island = document.getElementById('island');
-    const dot = document.getElementById('dot');
-    const compactText = document.getElementById('compact-text');
-    const titleEl = document.getElementById('track-title');
-    const subEl = document.getElementById('track-sub');
-    const playBtn = document.getElementById('play-btn');
+    const notch = document.getElementById('notch');
+    const wakeStrip = document.getElementById('wake-strip');
+    const autohideBtn = document.getElementById('autohide-btn');
+    const vizSm = document.getElementById('viz-sm');
+    const vizLg = document.getElementById('viz-lg');
+    const volSlider = document.getElementById('vol-slider');
+    const briSlider = document.getElementById('bri-slider');
 
-    island.addEventListener('mouseenter', () => {
-      island.classList.add('expanded');
-      window.islandAPI.setIgnoreMouse(false);
+    let hideTimer = null, isHovering = false;
+    let islandPrefs = {
+      showVolume: true, showBrightness: true, showBattery: true,
+      showConnectivity: true, showCalendar: true, showTimer: true,
+      autoHide: false, autoHideSec: 5
+    };
+    let deviceStatus = { hasBattery: false, battery: 0, charging: false, wifi: '', btCount: 0, btNames: '' };
+
+    function scheduleAutoHide() {
+      clearTimeout(hideTimer);
+      if (!islandPrefs.autoHide || isHovering) return;
+      const delayMs = Math.max(2, Number(islandPrefs.autoHideSec) || 5) * 1000;
+      hideTimer = setTimeout(() => {
+        if (!isHovering && islandPrefs.autoHide) notch.classList.add('auto-hidden');
+      }, delayMs);
+    }
+    function wakeNotch() { clearTimeout(hideTimer); notch.classList.remove('auto-hidden'); }
+
+    wakeStrip.addEventListener('mouseenter', () => {
+      wakeNotch(); notch.classList.add('expanded'); isHovering = true; window.islandAPI.setIgnoreMouse(false);
+    });
+    notch.addEventListener('mouseenter', () => {
+      isHovering = true; wakeNotch(); notch.classList.add('expanded'); window.islandAPI.setIgnoreMouse(false);
+      window.widgetAPI.getVolBrightness().then((vb) => {
+        if (vb && typeof vb.volume === 'number') volSlider.value = vb.volume;
+        if (vb && typeof vb.brightness === 'number' && vb.brightness >= 0) {
+          briSlider.value = vb.brightness;
+          document.getElementById('bri-box').style.display = islandPrefs.showBrightness ? 'flex' : 'none';
+        } else {
+          document.getElementById('bri-box').style.display = 'none';
+        }
+      });
+    });
+    notch.addEventListener('mouseleave', () => {
+      isHovering = false; notch.classList.remove('expanded'); window.islandAPI.setIgnoreMouse(true); scheduleAutoHide();
     });
 
-    island.addEventListener('mouseleave', () => {
-      island.classList.remove('expanded');
-      window.islandAPI.setIgnoreMouse(true);
+    document.querySelectorAll('.pill-btn[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.pill-btn[data-view]').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`view-${btn.dataset.view}`).classList.add('active');
+      });
     });
 
+    autohideBtn.addEventListener('click', () => {
+      islandPrefs.autoHide = !islandPrefs.autoHide;
+      window.widgetAPI.saveIslandPref('autoHide', islandPrefs.autoHide);
+      applyPrefs();
+    });
+
+    document.getElementById('open-panel').addEventListener('click', () => window.widgetAPI.openDashboard());
     document.getElementById('prev-btn').addEventListener('click', () => window.widgetAPI.mediaControl('prev'));
     document.getElementById('play-btn').addEventListener('click', () => window.widgetAPI.mediaControl('toggle'));
     document.getElementById('next-btn').addEventListener('click', () => window.widgetAPI.mediaControl('next'));
+    volSlider.addEventListener('change', () => window.widgetAPI.setVolume(Number(volSlider.value)));
+    briSlider.addEventListener('change', () => window.widgetAPI.setBrightness(Number(briSlider.value)));
 
-    window.widgetAPI.onMediaUpdate((data) => {
-      if (!data || !data.title) {
-        compactText.textContent = 'Ready';
-        titleEl.textContent = 'Dynamic Island';
-        subEl.textContent = 'Nothing playing';
-        playBtn.textContent = '▶';
-        dot.style.background = '#38bdf8';
-        return;
+    function buildCalendar() {
+      const now = new Date();
+      document.getElementById('cal-month').textContent = now.toLocaleDateString([], { month: 'long', year: 'numeric' });
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+      const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      let html = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<div class="cal-hdr">${d}</div>`).join('');
+      for (let i = 0; i < firstDay; i++) html += '<div></div>';
+      for (let d = 1; d <= days; d++) html += `<div class="cal-cell ${d === now.getDate() ? 'today' : ''}">${d}</div>`;
+      document.getElementById('cal-grid').innerHTML = html;
+    }
+    buildCalendar();
+
+    let timerSeconds = 25 * 60, initialSeconds = 25 * 60, timerInterval = null;
+    function fmt(s) { return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+    function updateTimerUI() {
+      document.getElementById('timer-display').textContent = fmt(timerSeconds);
+      if (timerInterval) document.getElementById('c-status').textContent = `⏱ ${fmt(timerSeconds)}`;
+    }
+    function setMinutes(m) {
+      clearInterval(timerInterval); timerInterval = null;
+      document.getElementById('timer-toggle').textContent = 'Start';
+      initialSeconds = Math.max(1, m) * 60; timerSeconds = initialSeconds; updateTimerUI();
+    }
+    document.querySelectorAll('.t-btn[data-min]').forEach((b) => b.addEventListener('click', () => setMinutes(Number(b.dataset.min))));
+    document.getElementById('set-custom-min').addEventListener('click', () => {
+      const m = Number(document.getElementById('custom-min').value);
+      if (m > 0) setMinutes(m);
+    });
+    document.getElementById('custom-min').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('set-custom-min').click();
+    });
+    document.getElementById('timer-toggle').addEventListener('click', () => {
+      const btn = document.getElementById('timer-toggle');
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; btn.textContent = 'Start'; }
+      else {
+        btn.textContent = 'Pause';
+        timerInterval = setInterval(() => {
+          if (timerSeconds > 0) { timerSeconds--; updateTimerUI(); }
+          else { clearInterval(timerInterval); timerInterval = null; btn.textContent = 'Done!'; }
+        }, 1000);
+        updateTimerUI();
       }
-      compactText.textContent = data.title;
-      titleEl.textContent = data.title;
-      subEl.textContent = data.artist || data.source || '';
-      playBtn.textContent = data.status === 'Playing' ? '❚❚' : '▶';
-      dot.style.background = data.status === 'Playing' ? '#22c55e' : '#f59e0b';
+    });
+    document.getElementById('timer-reset').addEventListener('click', () => {
+      clearInterval(timerInterval); timerInterval = null; timerSeconds = initialSeconds;
+      document.getElementById('timer-toggle').textContent = 'Start'; updateTimerUI();
     });
 
-    function updateMiniClock() {
-      document.getElementById('mini-clock').textContent = new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit'
-      });
+    function applyPrefs() {
+      autohideBtn.classList.toggle('active', Boolean(islandPrefs.autoHide));
+      autohideBtn.textContent = islandPrefs.autoHide ? `Auto-Hide (${islandPrefs.autoHideSec || 5}s)` : 'Auto-Hide';
+      if (!islandPrefs.autoHide) wakeNotch(); else scheduleAutoHide();
+
+      document.getElementById('vol-box').style.display = islandPrefs.showVolume ? 'flex' : 'none';
+      document.getElementById('bri-box').style.display = islandPrefs.showBrightness ? 'flex' : 'none';
+      document.getElementById('sliders-row').style.display = (islandPrefs.showVolume || islandPrefs.showBrightness) ? 'flex' : 'none';
+      document.getElementById('cal-box').style.display = islandPrefs.showCalendar ? 'flex' : 'none';
+      document.getElementById('timer-box').style.display = islandPrefs.showTimer ? 'flex' : 'none';
+
+      const showConn = Boolean(islandPrefs.showConnectivity);
+      const showBat = Boolean(islandPrefs.showBattery && deviceStatus.hasBattery);
+      document.getElementById('wifi-badge').style.display = showConn ? 'inline-flex' : 'none';
+      document.getElementById('bt-badge').style.display = showConn ? 'inline' : 'none';
+      document.getElementById('c-wifi').style.display = showConn ? 'inline-flex' : 'none';
+      document.getElementById('bat-badge').style.display = showBat ? 'inline' : 'none';
+      document.getElementById('c-bat').style.display = showBat ? 'inline' : 'none';
+
+      // Auto-resize & center notch cleanly when right-side icons are hidden
+      const hasRight = showConn || showBat;
+      document.getElementById('c-right').style.display = hasRight ? 'flex' : 'none';
+      notch.classList.toggle('compact-slim', !hasRight);
     }
-    updateMiniClock();
-    setInterval(updateMiniClock, 1000);
+
+    window.widgetAPI.onIslandPrefs((p) => { islandPrefs = { ...islandPrefs, ...p }; applyPrefs(); });
+    window.widgetAPI.onDeviceStatus((st) => {
+      deviceStatus = st;
+      document.getElementById('wifi-name').textContent = st.wifi || 'WiFi';
+      document.getElementById('bt-badge').textContent = st.btNames ? `🔵 ${st.btNames}` : `🔵 ${st.btCount}`;
+      if (st.hasBattery) {
+        const icon = st.charging ? '⚡' : '🔋';
+        document.getElementById('bat-badge').textContent = `${icon} ${st.battery}%`;
+        document.getElementById('c-bat').textContent = `${icon}${st.battery}%`;
+      }
+      applyPrefs();
+    });
+
+    window.widgetAPI.onMediaUpdate((data) => {
+      const playing = Boolean(data && data.title && data.status === 'Playing');
+      vizSm.classList.toggle('playing', playing);
+      vizLg.classList.toggle('playing', playing);
+      if (!data || !data.title) {
+        if (!timerInterval) document.getElementById('c-status').textContent = 'Ready';
+        document.getElementById('track-title').textContent = 'Dynamic Island';
+        document.getElementById('track-sub').textContent = 'Nothing playing';
+        document.getElementById('play-btn').textContent = '▶';
+        return;
+      }
+      if (!timerInterval) document.getElementById('c-status').textContent = data.title.slice(0, 12);
+      document.getElementById('track-title').textContent = data.title;
+      document.getElementById('track-sub').textContent = data.artist || data.source || '';
+      document.getElementById('play-btn').textContent = playing ? '❚❚' : '▶';
+    });
+
+    function tick() {
+      document.getElementById('mini-clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    tick(); setInterval(tick, 1000);
+    window.widgetAPI.getDashboardState().then((s) => {
+      if (s.islandPrefs) islandPrefs = { ...islandPrefs, ...s.islandPrefs };
+      applyPrefs();
+    });
   </script>
 </body>
 </html>
