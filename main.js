@@ -6,11 +6,25 @@ const { pathToFileURL } = require('url');
 const si = require('systeminformation');
 const googleAuth = require('./google-auth');
 const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, dialog } = require('electron');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=64');
+app.commandLine.appendSwitch('disable-http-cache');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 const windows = {};
 let dashboardWindow = null;
 let tray = null;
 let mediaProc = null;
+let zorderProc = null;
+
+const WIDGET_SPECS = {
+  clock:    { width: 300, height: 150, x: 40,  y: 80,  file: 'index.html',    resizable: false },
+  weather:  { width: 300, height: 160, x: 40,  y: 245, file: 'weather.html',  resizable: false },
+  photos:   { width: 280, height: 280, x: 360, y: 80,  file: 'photos.html',   resizable: true, minWidth: 160, minHeight: 160 },
+  sysmon:   { width: 280, height: 185, x: 660, y: 80,  file: 'sysmon.html',   resizable: true, minWidth: 240, minHeight: 140 },
+  music:    { width: 320, height: 165, x: 360, y: 375, file: 'music.html',    resizable: false },
+  calendar: { width: 300, height: 260, x: 40,  y: 420, file: 'calendar.html', resizable: true, minWidth: 240, minHeight: 180 },
+  tasks:    { width: 300, height: 260, x: 660, y: 280, file: 'tasks.html',    resizable: true, minWidth: 240, minHeight: 180 }
+};
 
 function getConfigPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -23,6 +37,7 @@ function loadConfig() {
     musicFolder: null,
     city: 'Bhopal',
     sysmonOrder: null,
+    windowBounds: {},
     theme: { h: 222, s: 30, l: 12, a: 0.55 },
     enabledWidgets: {
       island: true, clock: true, weather: true, photos: true,
@@ -30,7 +45,8 @@ function loadConfig() {
     },
     islandPrefs: {
       showVolume: true, showBrightness: true, showBattery: true,
-      showConnectivity: true, showCalendar: true, showTimer: true
+      showConnectivity: true, showCalendar: true, showTimer: true,
+      autoHide: false, autoHideSec: 5
     }
   };
   try {
@@ -38,6 +54,7 @@ function loadConfig() {
     return {
       ...defaults,
       ...saved,
+      windowBounds: { ...(saved.windowBounds || {}) },
       theme: { ...defaults.theme, ...(saved.theme || {}) },
       enabledWidgets: { ...defaults.enabledWidgets, ...(saved.enabledWidgets || {}) },
       islandPrefs: { ...defaults.islandPrefs, ...(saved.islandPrefs || {}) }
@@ -66,6 +83,108 @@ function getUnpackedScript(filename) {
   return path.join(__dirname.replace('app.asar', 'app.asar.unpacked'), filename);
 }
 
+// Keep desktop widgets pinned strictly behind normal apps
+function startZOrderHelper() {
+  zorderProc = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', getUnpackedScript('zorder-helper.ps1')], {
+    windowsHide: true
+  });
+}
+
+function sendToBottom(win) {
+  if (!win || win.isDestroyed() || !zorderProc || !zorderProc.stdin.writable) return;
+  try {
+    const buf = win.getNativeWindowHandle();
+    const handle = buf.length >= 8 ? buf.readBigUInt64LE(0).toString() : buf.readUInt32LE(0).toString();
+    zorderProc.stdin.write(`${handle}\n`);
+  } catch {}
+}
+
+// Ensure restored coordinates stay visible on current display setup
+function clampToScreen(b) {
+  const display = screen.getDisplayMatching({ x: b.x, y: b.y, width: b.width, height: b.height }) || screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const x = Math.min(Math.max(b.x, area.x - b.width + 60), area.x + area.width - 60);
+  const y = Math.min(Math.max(b.y, area.y), area.y + area.height - 60);
+  return { x: Math.round(x), y: Math.round(y), width: b.width, height: b.height };
+}
+
+function createOrShowWidget(key) {
+  if (key === 'island') {
+    if (windows.island && !windows.island.isDestroyed()) {
+      windows.island.show();
+      return;
+    }
+    const { bounds } = screen.getPrimaryDisplay();
+    const windowWidth = 500, windowHeight = 330;
+    const win = new BrowserWindow({
+      width: windowWidth, height: windowHeight,
+      x: Math.round(bounds.x + (bounds.width - windowWidth) / 2),
+      y: bounds.y,
+      transparent: true, frame: false, resizable: false, movable: false,
+      skipTaskbar: true, hasShadow: false, alwaysOnTop: true,
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true, spellcheck: false }
+    });
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setIgnoreMouseEvents(true, { forward: true });
+    win.loadFile('island.html');
+    windows.island = win;
+    return;
+  }
+
+  const spec = WIDGET_SPECS[key];
+  if (!spec) return;
+  if (windows[key] && !windows[key].isDestroyed()) {
+    windows[key].show();
+    sendToBottom(windows[key]);
+    return;
+  }
+
+  const saved = loadConfig().windowBounds[key];
+  const initial = clampToScreen({
+    x: saved?.x ?? spec.x,
+    y: saved?.y ?? spec.y,
+    width: spec.resizable && saved?.width ? saved.width : spec.width,
+    height: spec.resizable && saved?.height ? saved.height : spec.height
+  });
+
+  const win = new BrowserWindow({
+    width: initial.width, height: initial.height, x: initial.x, y: initial.y,
+    minWidth: spec.minWidth, minHeight: spec.minHeight,
+    transparent: true, frame: false, resizable: spec.resizable,
+    skipTaskbar: true, hasShadow: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true, spellcheck: false }
+  });
+
+  let saveTimer = null;
+  const persistBounds = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (win.isDestroyed()) return;
+      const cfg = loadConfig();
+      cfg.windowBounds[key] = win.getBounds();
+      saveConfig({ windowBounds: cfg.windowBounds });
+    }, 300);
+  };
+
+  win.on('moved', persistBounds);
+  win.on('resized', persistBounds);
+  win.on('ready-to-show', () => sendToBottom(win));
+  win.on('blur', () => sendToBottom(win));
+  win.on('closed', () => { delete windows[key]; });
+
+  win.loadFile(spec.file);
+  windows[key] = win;
+}
+
+// Actually destroy disabled widgets to free RAM immediately
+function destroyWidget(key) {
+  const win = windows[key];
+  if (win && !win.isDestroyed()) {
+    win.destroy();
+  }
+  delete windows[key];
+}
+
 function createTrayIcon() {
   const size = 16;
   const buf = Buffer.alloc(size * size * 4);
@@ -80,35 +199,7 @@ function createTrayIcon() {
   return nativeImage.createFromBitmap(buf, { width: size, height: size });
 }
 
-function createWidgetWindow({ width, height, x, y, file, resizable = false, minWidth, minHeight, show = true }) {
-  const win = new BrowserWindow({
-    width, height, x, y, minWidth, minHeight, show,
-    transparent: true, frame: false, resizable, skipTaskbar: true, hasShadow: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true }
-  });
-  win.loadFile(file);
-  return win;
-}
-
-function createDynamicIsland(show) {
-  const { bounds } = screen.getPrimaryDisplay();
-  const windowWidth = 500;
-  const windowHeight = 330;
-
-  const win = new BrowserWindow({
-    width: windowWidth, height: windowHeight, show,
-    x: Math.round(bounds.x + (bounds.width - windowWidth) / 2),
-    y: bounds.y,
-    transparent: true, frame: false, resizable: false, movable: false,
-    skipTaskbar: true, hasShadow: false, alwaysOnTop: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true }
-  });
-  win.setAlwaysOnTop(true, 'screen-saver');
-  win.setIgnoreMouseEvents(true, { forward: true });
-  win.loadFile('island.html');
-  return win;
-}
-
+// Destroy Control Center when closed so it uses 0 MB RAM in the background
 function openDashboard() {
   if (dashboardWindow && !dashboardWindow.isDestroyed()) {
     dashboardWindow.show();
@@ -118,15 +209,10 @@ function openDashboard() {
   dashboardWindow = new BrowserWindow({
     width: 720, height: 540, resizable: false, autoHideMenuBar: true,
     backgroundColor: '#0d1017',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), nodeIntegration: false, contextIsolation: true, spellcheck: false }
   });
   dashboardWindow.loadFile('dashboard.html');
-  dashboardWindow.on('close', (e) => {
-    if (!app.isQuitting) {
-      e.preventDefault();
-      dashboardWindow.hide();
-    }
-  });
+  dashboardWindow.on('closed', () => { dashboardWindow = null; });
 }
 
 function startMediaBridge() {
@@ -154,7 +240,7 @@ function startMediaBridge() {
 
 function startDeviceStatusLoop() {
   async function pollDevice() {
-    if (!windows.island || windows.island.isDestroyed() || !windows.island.isVisible()) return;
+    if (!windows.island || windows.island.isDestroyed()) return;
     try {
       const [bat, wifiList, btList] = await Promise.all([
         si.battery(),
@@ -196,6 +282,7 @@ function startSysmonLoop() {
   let cachedDiskPct = 0, cachedGpu = { text: 'Active', pct: 0 }, cachedNpu = 'N/A';
 
   async function refreshSlowStats() {
+    if (!windows.sysmon || windows.sysmon.isDestroyed()) return;
     try {
       const [disks, gfx] = await Promise.all([si.fsSize(), si.graphics()]);
       const mainDisk = disks.find((d) => d.mount.startsWith('C')) || disks[0];
@@ -209,11 +296,11 @@ function startSysmonLoop() {
       cachedNpu = (gfx.controllers || []).some((c) => /npu|neural/i.test(c.model || '')) ? 'Active' : 'N/A';
     } catch {}
   }
-  refreshSlowStats();
+  setTimeout(refreshSlowStats, 1500);
   setInterval(refreshSlowStats, 60000);
 
   setInterval(async () => {
-    if (!windows.sysmon || windows.sysmon.isDestroyed() || !windows.sysmon.isVisible()) return;
+    if (!windows.sysmon || windows.sysmon.isDestroyed()) return;
     try {
       const cpuPct = getFastCpuPercent();
       const totalMem = os.totalmem(), usedMem = totalMem - os.freemem();
@@ -246,7 +333,8 @@ ipcMain.handle('get-dashboard-state', () => {
     photoFolder: cfg.photoFolder,
     photoInterval: cfg.photoInterval || 10,
     musicFolder: cfg.musicFolder,
-    googleStatus: googleAuth.getAuthStatus()
+    googleStatus: googleAuth.getAuthStatus(),
+    openAtLogin: app.getLoginItemSettings().openAtLogin
   };
 });
 
@@ -254,8 +342,27 @@ ipcMain.on('set-widget-enabled', (_e, key, enabled) => {
   const cfg = loadConfig();
   cfg.enabledWidgets[key] = enabled;
   saveConfig({ enabledWidgets: cfg.enabledWidgets });
-  const win = windows[key];
-  if (win && !win.isDestroyed()) enabled ? win.show() : win.hide();
+  if (enabled) createOrShowWidget(key);
+  else destroyWidget(key);
+});
+
+ipcMain.on('set-startup', (_e, enabled) => {
+  app.setLoginItemSettings({
+    openAtLogin: Boolean(enabled),
+    args: ['--startup']
+  });
+});
+
+ipcMain.on('reset-bounds', () => {
+  saveConfig({ windowBounds: {} });
+  Object.keys(WIDGET_SPECS).forEach((key) => {
+    const win = windows[key];
+    if (win && !win.isDestroyed()) {
+      const s = WIDGET_SPECS[key];
+      win.setBounds({ x: s.x, y: s.y, width: s.width, height: s.height });
+      sendToBottom(win);
+    }
+  });
 });
 
 ipcMain.on('save-theme', (_e, theme) => {
@@ -289,7 +396,7 @@ ipcMain.on('set-brightness', (_e, val) => {
 });
 
 ipcMain.on('island-ignore-mouse', (_e, ignore) => {
-  if (windows.island) windows.island.setIgnoreMouseEvents(ignore, { forward: true });
+  if (windows.island && !windows.island.isDestroyed()) windows.island.setIgnoreMouseEvents(ignore, { forward: true });
 });
 ipcMain.on('media-control', (_e, cmd) => {
   if (mediaProc && mediaProc.stdin.writable) mediaProc.stdin.write(`${cmd}\n`);
@@ -380,28 +487,36 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Control Center', click: openDashboard },
     { type: 'separator' },
-    { label: 'Quit', click: () => { app.isQuitting = true; app.quit(); } }
+    { label: 'Quit', click: () => app.quit() }
   ]));
 }
 
 app.whenReady().then(() => {
+  const initCfg = loadConfig();
+if (!initCfg.startupInitialized) {
+  app.setLoginItemSettings({ openAtLogin: true, args: ['--startup'] });
+  saveConfig({ startupInitialized: true });
+}
+  startZOrderHelper();
   const { enabledWidgets: en } = loadConfig();
-  windows.clock = createWidgetWindow({ width: 300, height: 150, x: 40, y: 80, file: 'index.html', show: en.clock !== false });
-  windows.weather = createWidgetWindow({ width: 300, height: 160, x: 40, y: 245, file: 'weather.html', show: en.weather !== false });
-windows.photos = createWidgetWindow({ width: 280, height: 280, x: 360, y: 80, file: 'photos.html', resizable: true, minWidth: 160, minHeight: 160, show: en.photos !== false });  windows.sysmon = createWidgetWindow({ width: 280, height: 185, x: 660, y: 80, file: 'sysmon.html', resizable: true, minWidth: 240, minHeight: 170, show: en.sysmon !== false });
-  windows.music = createWidgetWindow({ width: 320, height: 165, x: 360, y: 375, file: 'music.html', show: en.music !== false });
-  windows.calendar = createWidgetWindow({ width: 300, height: 260, x: 40, y: 420, file: 'calendar.html', resizable: true, minWidth: 240, minHeight: 180, show: en.calendar !== false });
-  windows.tasks = createWidgetWindow({ width: 300, height: 260, x: 660, y: 280, file: 'tasks.html', resizable: true, minWidth: 240, minHeight: 180, show: en.tasks !== false });
-  windows.island = createDynamicIsland(en.island !== false);
+  Object.keys(WIDGET_SPECS).forEach((key) => {
+    if (en[key] !== false) createOrShowWidget(key);
+  });
+  if (en.island !== false) createOrShowWidget('island');
 
   createTray();
-  openDashboard();
+  // Only pop open Control Center on manual launch, stay silent on Windows Startup
+  if (!process.argv.includes('--startup')) openDashboard();
+
   startMediaBridge();
   startSysmonLoop();
   startDeviceStatusLoop();
 });
 
+// Keep app running in tray even if Control Center and all widgets are closed
+app.on('window-all-closed', (e) => e.preventDefault());
+
 app.on('before-quit', () => {
-  app.isQuitting = true;
   if (mediaProc) mediaProc.kill();
+  if (zorderProc) zorderProc.kill();
 });

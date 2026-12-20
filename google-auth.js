@@ -1,7 +1,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { google } = require('googleapis');
+const { OAuth2Client } = require('google-auth-library');
 const { app, shell } = require('electron');
 
 const SCOPES = [
@@ -23,7 +23,7 @@ function createOAuthClient() {
   if (!fs.existsSync(credPath)) return null;
   const raw = JSON.parse(fs.readFileSync(credPath, 'utf8'));
   const creds = raw.installed || raw.web;
-  const client = new google.auth.OAuth2(creds.client_id, creds.client_secret, REDIRECT_URI);
+  const client = new OAuth2Client(creds.client_id, creds.client_secret, REDIRECT_URI);
 
   const tokenPath = getTokenPath();
   if (fs.existsSync(tokenPath)) {
@@ -87,25 +87,50 @@ function signIn() {
   });
 }
 
+async function googleFetch(url, options = {}) {
+  const auth = createOAuthClient();
+  if (!auth) return { expired: true };
+  try {
+    const { token } = await auth.getAccessToken();
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      }
+    });
+    if (res.status === 401) {
+      signOut();
+      return { expired: true };
+    }
+    return { ok: res.ok, data: await res.json() };
+  } catch (err) {
+    // Gracefully clear expired 7-day Google test tokens without throwing errors
+    if (/invalid_grant|expired|revoked/i.test(String(err?.message || err))) {
+      signOut();
+      return { expired: true };
+    }
+    return { ok: false, data: {} };
+  }
+}
+
 async function getCalendarEvents() {
   const status = getAuthStatus();
   if (status !== 'connected') return { status, items: [] };
 
-  const auth = createOAuthClient();
-  const calendar = google.calendar({ version: 'v3', auth });
   const now = new Date();
   const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const url =
+    `https://www.googleapis.com/calendar/v3/calendars/primary/events` +
+    `?timeMin=${encodeURIComponent(now.toISOString())}` +
+    `&timeMax=${encodeURIComponent(nextWeek.toISOString())}` +
+    `&maxResults=10&singleEvents=true&orderBy=startTime`;
 
-  const res = await calendar.events.list({
-    calendarId: 'primary',
-    timeMin: now.toISOString(),
-    timeMax: nextWeek.toISOString(),
-    maxResults: 10,
-    singleEvents: true,
-    orderBy: 'startTime'
-  });
+  const res = await googleFetch(url);
+  if (res.expired) return { status: 'signed-out', items: [] };
 
-  const items = (res.data.items || []).map((ev) => ({
+  const items = (res.data?.items || []).map((ev) => ({
     title: ev.summary || '(No title)',
     start: ev.start?.dateTime || ev.start?.date || ''
   }));
@@ -116,49 +141,41 @@ async function getTasks(requestedListId) {
   const status = getAuthStatus();
   if (status !== 'connected') return { status, lists: [], activeListId: null, items: [] };
 
-  const auth = createOAuthClient();
-  const tasksApi = google.tasks({ version: 'v1', auth });
-  const listsRes = await tasksApi.tasklists.list({ maxResults: 20 });
-  const lists = (listsRes.data.items || []).map((l) => ({ id: l.id, title: l.title }));
+  const listsRes = await googleFetch('https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=20');
+  if (listsRes.expired) return { status: 'signed-out', lists: [], activeListId: null, items: [] };
 
+  const lists = (listsRes.data?.items || []).map((l) => ({ id: l.id, title: l.title }));
   const activeListId =
     (requestedListId && lists.some((l) => l.id === requestedListId) ? requestedListId : null) ||
     lists[0]?.id ||
     '@default';
 
-  const res = await tasksApi.tasks.list({
-    tasklist: activeListId,
-    showCompleted: false,
-    maxResults: 20
-  });
+  const res = await googleFetch(
+    `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(activeListId)}/tasks?showCompleted=false&maxResults=20`
+  );
+  if (res.expired) return { status: 'signed-out', lists: [], activeListId: null, items: [] };
 
-  const items = (res.data.items || []).map((t) => ({
+  const items = (res.data?.items || []).map((t) => ({
     id: t.id,
     listId: activeListId,
     title: t.title || '(Untitled)'
   }));
-
   return { status: 'ok', lists, activeListId, items };
 }
 
 async function completeTask(listId, taskId) {
-  const auth = createOAuthClient();
-  const tasksApi = google.tasks({ version: 'v1', auth });
-  await tasksApi.tasks.patch({
-    tasklist: listId,
-    task: taskId,
-    requestBody: { status: 'completed' }
-  });
+  await googleFetch(
+    `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`,
+    { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }
+  );
   return getTasks(listId);
 }
 
 async function addTask(listId, title) {
-  const auth = createOAuthClient();
-  const tasksApi = google.tasks({ version: 'v1', auth });
-  await tasksApi.tasks.insert({
-    tasklist: listId || '@default',
-    requestBody: { title }
-  });
+  await googleFetch(
+    `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(listId || '@default')}/tasks`,
+    { method: 'POST', body: JSON.stringify({ title }) }
+  );
   return getTasks(listId);
 }
 

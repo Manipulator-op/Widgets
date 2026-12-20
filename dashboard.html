@@ -6,74 +6,44 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #0d1017;
-      color: #ffffff;
+      background: #0d1017; color: #ffffff;
       font-family: 'Segoe UI', system-ui, sans-serif;
-      display: flex;
-      height: 100vh;
-      overflow: hidden;
-      user-select: none;
+      display: flex; height: 100vh; overflow: hidden; user-select: none;
     }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
-    /* Left Sidebar */
     .sidebar {
-      width: 190px;
-      background: #121621;
+      width: 190px; background: #121621;
       border-right: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 18px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      padding: 18px 12px; display: flex; flex-direction: column; gap: 5px;
     }
-    .brand {
-      font-size: 15px;
-      font-weight: 700;
-      padding: 4px 10px 14px;
-      color: #38bdf8;
-    }
+    .brand { font-size: 15px; font-weight: 700; padding: 4px 10px 14px; color: #38bdf8; }
     .nav-btn {
-      text-align: left;
-      background: transparent;
-      border: none;
-      color: rgba(255, 255, 255, 0.72);
-      padding: 9px 12px;
-      border-radius: 10px;
-      font-size: 13px;
-      cursor: pointer;
-      transition: background 0.15s, color 0.15s;
+      text-align: left; background: transparent; border: none;
+      color: rgba(255, 255, 255, 0.72); padding: 9px 12px;
+      border-radius: 10px; font-size: 13px; cursor: pointer;
     }
     .nav-btn:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
     .nav-btn.active { background: rgba(56, 189, 248, 0.2); color: #38bdf8; font-weight: 600; }
 
-    /* Right Content */
-    .content {
-      flex: 1;
-      padding: 24px 26px;
-      overflow-y: auto;
-    }
+    .content { flex: 1; padding: 22px 26px; overflow-y: auto; }
     .page { display: none; }
     .page.active { display: block; }
 
-    h2 { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
-    .desc { font-size: 12px; color: rgba(255, 255, 255, 0.58); margin-bottom: 18px; }
+    h2 { font-size: 18px; font-weight: 600; margin-bottom: 5px; }
+    .desc { font-size: 12px; color: rgba(255, 255, 255, 0.58); margin-bottom: 16px; }
 
     .card {
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.09);
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 14px;
+      border-radius: 14px; padding: 15px; margin-bottom: 12px;
     }
     .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 
     .toggle-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: rgba(255, 255, 255, 0.04);
-      padding: 11px 13px;
-      border-radius: 12px;
-      font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255, 255, 255, 0.04); padding: 10px 13px; border-radius: 12px; font-size: 13px;
     }
     .switch { position: relative; width: 38px; height: 20px; }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -88,16 +58,15 @@
     input:checked + .slider-sw { background: #38bdf8; }
     input:checked + .slider-sw:before { transform: translateX(18px); }
 
-    /* Sliders */
-    .control { margin-bottom: 14px; }
-    .control-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+    .control { margin-bottom: 11px; }
+    .control-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
     input[type="range"] {
       -webkit-appearance: none; appearance: none;
-      width: 100%; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); outline: none;
+      width: 100%; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); outline: none;
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none; appearance: none;
-      width: 16px; height: 16px; border-radius: 50%; background: #ffffff; cursor: pointer;
+      width: 15px; height: 15px; border-radius: 50%; background: #ffffff; cursor: pointer;
     }
     #hue {
       background: linear-gradient(to right,
@@ -105,14 +74,21 @@
         hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%));
     }
     .preview-bar {
-      height: 46px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.2);
-      display: flex; align-items: center; justify-content: center; font-size: 13px;
+      height: 44px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.22);
+      display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600;
+    }
+    .color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+    .swatch {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35); cursor: pointer;
+    }
+    input[type="color"] {
+      width: 30px; height: 26px; border: none; background: transparent; cursor: pointer;
     }
 
-    /* Buttons & Inputs */
     .btn {
-      padding: 9px 16px; border-radius: 10px; border: none;
-      background: #38bdf8; color: #080a0f; font-size: 13px; font-weight: 600; cursor: pointer;
+      padding: 8px 15px; border-radius: 10px; border: none;
+      background: #38bdf8; color: #080a0f; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .btn:hover { opacity: 0.9; }
     .btn.secondary { background: rgba(255, 255, 255, 0.12); color: #ffffff; font-weight: 500; }
@@ -120,63 +96,74 @@
     .path-box {
       font-size: 12px; color: rgba(255, 255, 255, 0.72);
       background: rgba(0, 0, 0, 0.35); padding: 9px 12px; border-radius: 10px;
-      margin: 10px 0 12px; word-break: break-all;
+      margin: 8px 0 10px; word-break: break-all;
     }
-    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
     .preset-btn {
       padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2);
       background: rgba(255, 255, 255, 0.08); color: #ffffff; font-size: 12px; cursor: pointer;
     }
     .preset-btn.active { background: #38bdf8; color: #080a0f; border-color: #38bdf8; font-weight: 600; }
-    .num-input {
-    input[type="number"]::-webkit-inner-spin-button,
-    input[type="number"]::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
+    .num-input, .text-input, .text-area {
+      padding: 7px 10px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.4);
+      color: #ffffff; font-size: 12px; outline: none; font-family: inherit;
     }
-      width: 80px; padding: 6px 10px; border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(0, 0, 0, 0.4);
-      color: #ffffff; font-size: 12px; outline: none;
-    }
+    .num-input { width: 80px; }
+    .text-input { width: 100%; margin-bottom: 10px; }
+    .text-area { width: 100%; height: 95px; resize: none; margin-bottom: 10px; }
+    .stars { display: flex; gap: 6px; font-size: 22px; margin-bottom: 12px; cursor: pointer; }
+    .star { color: rgba(255, 255, 255, 0.25); transition: color 0.15s; }
+    .star.on { color: #fbbf24; }
     .status-pill {
       display: inline-block; padding: 4px 10px; border-radius: 999px;
       font-size: 12px; margin-bottom: 12px; background: rgba(255, 255, 255, 0.1);
     }
     .status-pill.ok { background: rgba(34, 197, 94, 0.2); color: #86efac; }
-    input[type="number"]::-webkit-inner-spin-button,
- input[type="number"]::-webkit-outer-spin-button {
-   -webkit-appearance: none;
-   margin: 0;
- }
   </style>
 </head>
 <body data-keep-dark="true">
   <div class="sidebar">
     <div class="brand">✦ My Widgets</div>
     <button class="nav-btn active" data-page="widgets">Widgets</button>
-    <button class="nav-btn" data-page="theme">Glass Theme</button>
+    <button class="nav-btn" data-page="theme">Theme Studio</button>
     <button class="nav-btn" data-page="island">Dynamic Island</button>
     <button class="nav-btn" data-page="photos">Photos</button>
     <button class="nav-btn" data-page="music">Music</button>
     <button class="nav-btn" data-page="calendar">Google Calendar</button>
     <button class="nav-btn" data-page="tasks">Google Tasks</button>
+    <button class="nav-btn" data-page="feedback" style="margin-top:auto;">💬 Feedback</button>
   </div>
 
   <div class="content">
     <!-- Widgets -->
     <div class="page active" id="page-widgets">
       <h2>Widgets</h2>
-      <div class="desc">Turn individual desktop widgets on or off.</div>
-      <div class="grid" id="widget-toggles"></div>
+      <div class="desc">Turn desktop widgets on or off (disabled widgets are fully closed to save RAM).</div>
+      <div class="grid" id="widget-toggles" style="margin-bottom:14px;"></div>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div id="startup-slot" style="flex:1;"></div>
+        <button class="btn secondary" id="reset-pos-btn">Reset Positions</button>
+      </div>
     </div>
 
-    <!-- Theme -->
+    <!-- Theme Studio -->
     <div class="page" id="page-theme">
-      <h2>Glass Theme</h2>
-      <div class="desc">Adjust color spectrum, saturation, and transparency live across all widgets.</div>
+      <h2>Theme Studio</h2>
+      <div class="desc">Pick a preset or fine-tune background, border visibility, and text color live.</div>
+
+      <div class="card">
+        <div style="font-size:12px;font-weight:600;">Quick Presets</div>
+        <div class="preset-row">
+          <button class="preset-btn" id="preset-glass">Glass</button>
+          <button class="preset-btn" id="preset-black">Pure Black (AMOLED)</button>
+          <button class="preset-btn" id="preset-invis">Invisible (Floating Text)</button>
+        </div>
+      </div>
+
       <div class="card">
         <div class="control">
-          <div class="control-top"><span>Hue (Full Color Spectrum)</span><span id="hue-val">220°</span></div>
+          <div class="control-top"><span>Hue (Color Spectrum)</span><span id="hue-val">220°</span></div>
           <input type="range" id="hue" min="0" max="360" value="220" />
         </div>
         <div class="control">
@@ -185,13 +172,41 @@
         </div>
         <div class="control">
           <div class="control-top"><span>Tint Brightness</span><span id="light-val">12%</span></div>
-          <input type="range" id="light" min="4" max="55" value="12" />
+          <input type="range" id="light" min="0" max="55" value="12" />
         </div>
         <div class="control">
-          <div class="control-top"><span>Transparency (Opacity)</span><span id="alpha-val">55%</span></div>
-          <input type="range" id="alpha" min="10" max="95" value="55" />
+          <div class="control-top"><span>Background Opacity</span><span id="alpha-val">55%</span></div>
+          <input type="range" id="alpha" min="0" max="100" value="55" />
         </div>
-        <div class="preview-bar" id="preview">Live Glass Preview</div>
+        <div class="control">
+          <div class="control-top"><span>Border Opacity (0% = Invisible)</span><span id="balpha-val">22%</span></div>
+          <input type="range" id="balpha" min="0" max="100" value="22" />
+        </div>
+
+        <div class="grid" style="margin-bottom:10px;">
+          <div>
+            <div style="font-size:12px;margin-bottom:4px;">Border Color</div>
+            <div class="color-row">
+              <input type="color" id="bcolor" value="#ffffff" />
+              <div class="swatch" data-bcolor="#ffffff" style="background:#ffffff;"></div>
+              <div class="swatch" data-bcolor="#38bdf8" style="background:#38bdf8;"></div>
+              <div class="swatch" data-bcolor="#333333" style="background:#333333;"></div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:12px;margin-bottom:4px;">Text Color</div>
+            <div class="color-row">
+              <input type="color" id="tcolor" value="#ffffff" />
+              <div class="swatch" data-tcolor="#ffffff" style="background:#ffffff;"></div>
+              <div class="swatch" data-tcolor="#38bdf8" style="background:#38bdf8;"></div>
+              <div class="swatch" data-tcolor="#fbbf24" style="background:#fbbf24;"></div>
+              <div class="swatch" data-tcolor="#34d399" style="background:#34d399;"></div>
+              <div class="swatch" data-tcolor="#fb7185" style="background:#fb7185;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-bar" id="preview">Live Widget Preview</div>
       </div>
     </div>
 
@@ -224,10 +239,10 @@
       <div class="card">
         <div style="font-size:13px;font-weight:600;">Slideshow Timer (seconds)</div>
         <div class="preset-row">
-          <button class="preset-btn" data-sec="5">5s</button>
-          <button class="preset-btn" data-sec="10">10s</button>
-          <button class="preset-btn" data-sec="15">15s</button>
-          <button class="preset-btn" data-sec="30">30s</button>
+          <button class="preset-btn sec-btn" data-sec="5">5s</button>
+          <button class="preset-btn sec-btn" data-sec="10">10s</button>
+          <button class="preset-btn sec-btn" data-sec="15">15s</button>
+          <button class="preset-btn sec-btn" data-sec="30">30s</button>
           <input type="number" class="num-input" id="custom-sec" min="1" max="3600" placeholder="Custom" />
           <button class="btn secondary" id="apply-sec">Apply</button>
         </div>
@@ -237,7 +252,7 @@
     <!-- Music -->
     <div class="page" id="page-music">
       <h2>Music Player</h2>
-      <div class="desc">YouTube, Spotify, and Windows Media Player are detected automatically. Pick a local MP3 folder for offline playback when nothing else is playing.</div>
+      <div class="desc">YouTube, Spotify, and Windows Media Player are detected automatically. Pick a local MP3 folder for offline playback.</div>
       <div class="card">
         <div style="font-size:13px;font-weight:600;">Local Songs Folder (MP3 / WAV / M4A)</div>
         <div class="path-box" id="music-path">No folder selected</div>
@@ -261,7 +276,7 @@
     <!-- Google Tasks -->
     <div class="page" id="page-tasks">
       <h2>Google Tasks</h2>
-      <div class="desc">Connect your Google account to view, add, and check off tasks across all your lists (switch lists directly inside the Tasks widget).</div>
+      <div class="desc">Connect your Google account to view, add, and check off tasks across all your lists.</div>
       <div class="card">
         <div class="status-pill" id="tasks-status">Checking...</div>
         <div style="display:flex;gap:10px;">
@@ -270,10 +285,37 @@
         </div>
       </div>
     </div>
+
+    <!-- Feedback -->
+    <div class="page" id="page-feedback">
+      <h2>Send Feedback</h2>
+      <div class="desc">Tell me what you like, bugs you found, or features you want in the next update!</div>
+      <div class="card">
+        <div style="font-size:12px;margin-bottom:6px;">Rating</div>
+        <div class="stars" id="stars">
+          <span class="star on" data-v="1">★</span>
+          <span class="star on" data-v="2">★</span>
+          <span class="star on" data-v="3">★</span>
+          <span class="star on" data-v="4">★</span>
+          <span class="star on" data-v="5">★</span>
+        </div>
+
+        <input class="text-input" id="fb-name" placeholder="Your name or handle (optional)" />
+        <textarea class="text-area" id="fb-msg" placeholder="What should we add or fix next?"></textarea>
+
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button class="btn" id="fb-send">Send Feedback</button>
+          <button class="btn secondary" id="fb-github">Open GitHub Issues</button>
+          <span id="fb-status" style="font-size:12px;color:#86efac;"></span>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
-    // Sidebar navigation
+    // Replace with your free key from https://web3forms.com/ so feedback emails straight to your inbox
+    const WEB3FORMS_KEY = 'YOUR_WEB3FORMS_ACCESS_KEY';
+
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
@@ -284,23 +326,15 @@
     });
 
     const WIDGETS = [
-      { key: 'island', label: 'Dynamic Island' },
-      { key: 'clock', label: 'Clock' },
-      { key: 'weather', label: 'Weather' },
-      { key: 'photos', label: 'Photo Slideshow' },
-      { key: 'sysmon', label: 'System Monitor' },
-      { key: 'music', label: 'Music Player' },
-      { key: 'calendar', label: 'Google Calendar' },
-      { key: 'tasks', label: 'Google Tasks' }
+      { key: 'island', label: 'Dynamic Island' }, { key: 'clock', label: 'Clock' },
+      { key: 'weather', label: 'Weather' }, { key: 'photos', label: 'Photo Slideshow' },
+      { key: 'sysmon', label: 'System Monitor' }, { key: 'music', label: 'Music Player' },
+      { key: 'calendar', label: 'Google Calendar' }, { key: 'tasks', label: 'Google Tasks' }
     ];
-
     const ISLAND_OPTS = [
-      { key: 'showVolume', label: 'Volume Slider' },
-      { key: 'showBrightness', label: 'Brightness Slider' },
-      { key: 'showBattery', label: 'Battery (Laptops)' },
-      { key: 'showConnectivity', label: 'WiFi & Bluetooth' },
-      { key: 'showCalendar', label: 'Mini Calendar Grid' },
-      { key: 'showTimer', label: 'Focus Timer' }
+      { key: 'showVolume', label: 'Volume Slider' }, { key: 'showBrightness', label: 'Brightness Slider' },
+      { key: 'showBattery', label: 'Battery (Laptops)' }, { key: 'showConnectivity', label: 'WiFi & Bluetooth' },
+      { key: 'showCalendar', label: 'Mini Calendar Grid' }, { key: 'showTimer', label: 'Focus Timer' }
     ];
 
     function makeToggleRow(label, checked, onChange) {
@@ -311,127 +345,154 @@
       return row;
     }
 
-    // Theme controls
+    // Theme Studio
     const hueEl = document.getElementById('hue');
     const satEl = document.getElementById('sat');
     const lightEl = document.getElementById('light');
     const alphaEl = document.getElementById('alpha');
+    const balphaEl = document.getElementById('balpha');
+    const bcolorEl = document.getElementById('bcolor');
+    const tcolorEl = document.getElementById('tcolor');
     const previewEl = document.getElementById('preview');
 
     function updateTheme() {
-      const theme = { h: Number(hueEl.value), s: Number(satEl.value), l: Number(lightEl.value), a: Number(alphaEl.value) / 100 };
+      const theme = {
+        h: Number(hueEl.value),
+        s: Number(satEl.value),
+        l: Number(lightEl.value),
+        a: Number(alphaEl.value) / 100,
+        borderAlpha: Number(balphaEl.value) / 100,
+        borderColor: bcolorEl.value,
+        textColor: tcolorEl.value
+      };
       document.getElementById('hue-val').textContent = `${theme.h}°`;
       document.getElementById('sat-val').textContent = `${theme.s}%`;
       document.getElementById('light-val').textContent = `${theme.l}%`;
       document.getElementById('alpha-val').textContent = `${Math.round(theme.a * 100)}%`;
+      document.getElementById('balpha-val').textContent = `${Math.round(theme.borderAlpha * 100)}%`;
+
       previewEl.style.background = `hsla(${theme.h}, ${theme.s}%, ${theme.l}%, ${theme.a})`;
-      previewEl.style.borderColor = `hsla(${theme.h}, ${Math.min(100, theme.s + 20)}%, 75%, 0.45)`;
+      previewEl.style.borderColor = theme.borderAlpha === 0 ? 'transparent' : theme.borderColor;
+      previewEl.style.color = theme.textColor;
       window.widgetAPI.saveTheme(theme);
     }
-    [hueEl, satEl, lightEl, alphaEl].forEach((el) => el.addEventListener('input', updateTheme));
 
-    // Photo folder & interval
+    [hueEl, satEl, lightEl, alphaEl, balphaEl, bcolorEl, tcolorEl].forEach((el) => el.addEventListener('input', updateTheme));
+
+    document.querySelectorAll('.swatch[data-bcolor]').forEach((sw) => sw.addEventListener('click', () => { bcolorEl.value = sw.dataset.bcolor; updateTheme(); }));
+    document.querySelectorAll('.swatch[data-tcolor]').forEach((sw) => sw.addEventListener('click', () => { tcolorEl.value = sw.dataset.tcolor; updateTheme(); }));
+
+    function applyPreset(p) {
+      hueEl.value = p.h; satEl.value = p.s; lightEl.value = p.l;
+      alphaEl.value = p.a; balphaEl.value = p.ba; bcolorEl.value = p.bc; tcolorEl.value = p.tc;
+      updateTheme();
+    }
+    document.getElementById('preset-glass').addEventListener('click', () => applyPreset({ h: 222, s: 30, l: 12, a: 55, ba: 22, bc: '#ffffff', tc: '#ffffff' }));
+    document.getElementById('preset-black').addEventListener('click', () => applyPreset({ h: 0, s: 0, l: 0, a: 100, ba: 18, bc: '#333333', tc: '#ffffff' }));
+    document.getElementById('preset-invis').addEventListener('click', () => applyPreset({ h: 0, s: 0, l: 0, a: 0, ba: 0, bc: '#ffffff', tc: '#ffffff' }));
+
+    // Photos & Music
     function highlightInterval(sec) {
       document.getElementById('custom-sec').value = sec;
-      document.querySelectorAll('.preset-btn').forEach((b) => {
-        b.classList.toggle('active', Number(b.dataset.sec) === Number(sec));
-      });
+      document.querySelectorAll('.sec-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.sec) === Number(sec)));
     }
-
     document.getElementById('pick-photo-btn').addEventListener('click', async () => {
       const res = await window.widgetAPI.pickPhotoFolder();
       if (res && res.folder) document.getElementById('photo-path').textContent = `${res.folder} (${res.photos.length} photos)`;
     });
-
-    document.querySelectorAll('.preset-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sec = Number(btn.dataset.sec);
-        window.widgetAPI.savePhotoInterval(sec);
-        highlightInterval(sec);
-      });
-    });
-
+    document.querySelectorAll('.sec-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const sec = Number(btn.dataset.sec); window.widgetAPI.savePhotoInterval(sec); highlightInterval(sec);
+    }));
     document.getElementById('apply-sec').addEventListener('click', () => {
       const val = Math.max(1, Number(document.getElementById('custom-sec').value) || 10);
-      window.widgetAPI.savePhotoInterval(val);
-      highlightInterval(val);
+      window.widgetAPI.savePhotoInterval(val); highlightInterval(val);
     });
-
-    // Music folder
     document.getElementById('pick-music-btn').addEventListener('click', async () => {
       const res = await window.widgetAPI.pickMusicFolder();
       if (res && res.folder) document.getElementById('music-path').textContent = `${res.folder} (${res.tracks.length} songs)`;
     });
 
-    // Google status for both Calendar and Tasks sections
-    function updateGoogleUI(status) {
-      const pairs = [
-        ['cal-status', 'cal-signin', 'cal-signout'],
-        ['tasks-status', 'tasks-signin', 'tasks-signout']
-      ];
-      pairs.forEach(([stId, inId, outId]) => {
-        const stEl = document.getElementById(stId);
-        const inBtn = document.getElementById(inId);
-        const outBtn = document.getElementById(outId);
-        if (status === 'connected') {
-          stEl.textContent = 'Connected ✓';
-          stEl.className = 'status-pill ok';
-          inBtn.style.display = 'none';
-          outBtn.style.display = 'inline-block';
-        } else if (status === 'no-credentials') {
-          stEl.textContent = 'Missing google-credentials.json in E:\\Widgets';
-          stEl.className = 'status-pill';
-          inBtn.style.display = 'none';
-          outBtn.style.display = 'none';
-        } else {
-          stEl.textContent = 'Not signed in';
-          stEl.className = 'status-pill';
-          inBtn.style.display = 'inline-block';
-          outBtn.style.display = 'none';
-        }
-      });
-    }
-
-    async function handleGoogleSignIn() {
-      await window.widgetAPI.googleSignIn();
-      updateGoogleUI(await window.widgetAPI.getGoogleStatus());
-    }
-    async function handleGoogleSignOut() {
-      updateGoogleUI(await window.widgetAPI.googleSignOut());
-    }
-    document.getElementById('cal-signin').addEventListener('click', handleGoogleSignIn);
-    document.getElementById('tasks-signin').addEventListener('click', handleGoogleSignIn);
-    document.getElementById('cal-signout').addEventListener('click', handleGoogleSignOut);
-    document.getElementById('tasks-signout').addEventListener('click', handleGoogleSignOut);
-
+    // Auto-Hide
     function highlightAutoHide(sec) {
       document.getElementById('custom-ah').value = sec;
       document.querySelectorAll('.ah-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.ah) === Number(sec)));
     }
-    document.querySelectorAll('.ah-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sec = Number(btn.dataset.ah);
-        window.widgetAPI.saveIslandPref('autoHideSec', sec);
-        highlightAutoHide(sec);
-      });
-    });
+    document.querySelectorAll('.ah-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const sec = Number(btn.dataset.ah); window.widgetAPI.saveIslandPref('autoHideSec', sec); highlightAutoHide(sec);
+    }));
     document.getElementById('apply-ah').addEventListener('click', () => {
       const sec = Math.max(2, Number(document.getElementById('custom-ah').value) || 5);
-      window.widgetAPI.saveIslandPref('autoHideSec', sec);
-      highlightAutoHide(sec);
+      window.widgetAPI.saveIslandPref('autoHideSec', sec); highlightAutoHide(sec);
     });
 
-    // Load initial state
+    // Feedback
+    let rating = 5;
+    document.querySelectorAll('.star').forEach((st) => {
+      st.addEventListener('click', () => {
+        rating = Number(st.dataset.v);
+        document.querySelectorAll('.star').forEach((s) => s.classList.toggle('on', Number(s.dataset.v) <= rating));
+      });
+    });
+
+    document.getElementById('fb-send').addEventListener('click', async () => {
+      const msg = document.getElementById('fb-msg').value.trim();
+      const name = document.getElementById('fb-name').value.trim() || 'Anonymous';
+      const st = document.getElementById('fb-status');
+      if (!msg) { st.style.color = '#fca5a5'; st.textContent = 'Please type a message first.'; return; }
+      if (WEB3FORMS_KEY === 'YOUR_WEB3FORMS_ACCESS_KEY') {
+        st.style.color = '#fbbf24'; st.textContent = 'Add your free Web3Forms key in dashboard.html first!'; return;
+      }
+      st.style.color = '#38bdf8'; st.textContent = 'Sending...';
+      try {
+        const res = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ access_key: WEB3FORMS_KEY, subject: `My Widgets Feedback (${rating}★)`, name, message: `Rating: ${rating}/5\n\n${msg}` })
+        });
+        const data = await res.json();
+        if (data.success) {
+          st.style.color = '#86efac'; st.textContent = 'Sent! Thanks for your feedback ✓';
+          document.getElementById('fb-msg').value = '';
+        } else { st.style.color = '#fca5a5'; st.textContent = 'Failed to send.'; }
+      } catch { st.style.color = '#fca5a5'; st.textContent = 'Offline — try again later.'; }
+    });
+
+    document.getElementById('fb-github').addEventListener('click', () => {
+      window.open('https://github.com/Manipulator-op/Widgets/issues/new', '_blank');
+    });
+
+    // Google status
+    function updateGoogleUI(status) {
+      [['cal-status', 'cal-signin', 'cal-signout'], ['tasks-status', 'tasks-signin', 'tasks-signout']].forEach(([stId, inId, outId]) => {
+        const stEl = document.getElementById(stId), inBtn = document.getElementById(inId), outBtn = document.getElementById(outId);
+        if (status === 'connected') { stEl.textContent = 'Connected ✓'; stEl.className = 'status-pill ok'; inBtn.style.display = 'none'; outBtn.style.display = 'inline-block'; }
+        else if (status === 'no-credentials') { stEl.textContent = 'Missing google-credentials.json'; stEl.className = 'status-pill'; inBtn.style.display = 'none'; outBtn.style.display = 'none'; }
+        else { stEl.textContent = 'Not signed in'; stEl.className = 'status-pill'; inBtn.style.display = 'inline-block'; outBtn.style.display = 'none'; }
+      });
+    }
+    async function handleSignIn() { await window.widgetAPI.googleSignIn(); updateGoogleUI(await window.widgetAPI.getGoogleStatus()); }
+    async function handleSignOut() { updateGoogleUI(await window.widgetAPI.googleSignOut()); }
+    document.getElementById('cal-signin').addEventListener('click', handleSignIn);
+    document.getElementById('tasks-signin').addEventListener('click', handleSignIn);
+    document.getElementById('cal-signout').addEventListener('click', handleSignOut);
+    document.getElementById('tasks-signout').addEventListener('click', handleSignOut);
+
+    // Load saved state
     window.widgetAPI.getDashboardState().then((state) => {
       const wBox = document.getElementById('widget-toggles');
       WIDGETS.forEach((w) => wBox.appendChild(makeToggleRow(w.label, state.enabledWidgets[w.key] !== false, (v) => window.widgetAPI.setWidgetEnabled(w.key, v))));
+      document.getElementById('startup-slot').appendChild(makeToggleRow('Launch on Windows Startup', Boolean(state.openAtLogin), (v) => window.widgetAPI.setStartup(v)));
+      document.getElementById('reset-pos-btn').addEventListener('click', () => window.widgetAPI.resetBounds());
 
       const iBox = document.getElementById('island-toggles');
       ISLAND_OPTS.forEach((o) => iBox.appendChild(makeToggleRow(o.label, state.islandPrefs[o.key] !== false, (v) => window.widgetAPI.saveIslandPref(o.key, v))));
 
       if (state.theme) {
-        hueEl.value = state.theme.h; satEl.value = state.theme.s;
-        lightEl.value = state.theme.l; alphaEl.value = Math.round(state.theme.a * 100);
+        hueEl.value = state.theme.h ?? 222; satEl.value = state.theme.s ?? 30;
+        lightEl.value = state.theme.l ?? 12; alphaEl.value = Math.round((state.theme.a ?? 0.55) * 100);
+        balphaEl.value = Math.round((state.theme.borderAlpha ?? 0.22) * 100);
+        bcolorEl.value = state.theme.borderColor || '#ffffff';
+        tcolorEl.value = state.theme.textColor || '#ffffff';
       }
       updateTheme();
       if (state.photoFolder) document.getElementById('photo-path').textContent = state.photoFolder;
